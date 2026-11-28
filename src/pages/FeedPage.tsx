@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
 
 import PostCard from '../components/PostCard';
-import { Avatar, Icon, Tag, cx } from '../components/ui';
-import { amas, channels, colleges } from '../data/mock';
+import { UpcomingEventsPanel } from '../components/Events';
+import { Avatar, Icon, cx } from '../components/ui';
+import { channels, colleges } from '../data/mock';
 import { majors as majorOptions, universities } from '../data/educationOptions';
 import { canUseProfileFrames } from '../data/profileFrames';
 import { mentorProfilesById } from '../data/mentors';
-import type { Ama, Post, Verification } from '../data/types';
+import type { Post, Verification } from '../data/types';
 import { displayName } from '../data/userIdentity';
 import { useApp } from '../store';
 import type { FeedSearchContext } from '../components/Layout';
@@ -105,49 +106,6 @@ function ProfileSummary() {
             View your profile
           </Link>
         </div>
-      </div>
-    </div>
-  );
-}
-
-function AmaCard({ ama }: { ama: Ama }) {
-  const showToast = useApp((s) => s.showToast);
-  const [joined, setJoined] = useState(false);
-  const attending = ama.attending !== undefined ? ama.attending + (joined ? 1 : 0) : undefined;
-  return (
-    <div className="rounded-xl border border-secondary-fixed bg-surface-container-low p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-secondary">{ama.when}</span>
-        <Tag tone={ama.tag.includes('Verified') ? 'green' : 'neutral'}>{ama.tag}</Tag>
-      </div>
-      <div className="mt-2 font-semibold text-primary">{ama.title}</div>
-      <div className="mt-1 text-xs text-on-surface-variant">{ama.host}</div>
-      <button
-        type="button"
-        onClick={() => {
-          setJoined((v) => !v);
-          if (!joined) showToast(`${ama.cta} confirmed: ${ama.title}`, 'event_available');
-        }}
-        className={cx('btn mt-3 w-full !h-9 border text-xs', joined ? 'border-secondary bg-secondary-fixed text-secondary' : 'border-outline-variant bg-white text-secondary')}
-      >
-        {joined ? "You're in" : ama.cta}
-        {attending !== undefined && ` (${attending} attending)`}
-      </button>
-    </div>
-  );
-}
-
-export function UpcomingAmas() {
-  return (
-    <div className="card p-5">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-headline text-xl font-semibold text-primary">Upcoming AMAs</h2>
-        <Tag tone="blue">Live Schedule</Tag>
-      </div>
-      <div className="space-y-3">
-        {amas.map((a) => (
-          <AmaCard key={a.title} ama={a} />
-        ))}
       </div>
     </div>
   );
@@ -520,7 +478,7 @@ export default function FeedPage() {
             {/* Dar ekranlarda sağ kolon akışın içine girer. */}
             {i === 0 && (
               <div className="space-y-4 xl:hidden">
-                <UpcomingAmas />
+                <UpcomingEventsPanel />
               </div>
             )}
           </div>
@@ -529,7 +487,7 @@ export default function FeedPage() {
 
       <aside className="hidden xl:block">
         <div className="sticky top-24 space-y-4">
-          <UpcomingAmas />
+          <UpcomingEventsPanel />
           <InstitutionSpotlight />
         </div>
       </aside>

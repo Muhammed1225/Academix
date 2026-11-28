@@ -1283,7 +1283,7 @@ export default function OwnProfilePage() {
                   <span className="hidden text-outline-variant sm:inline">•</span>
                   <span className="inline-flex items-center gap-1.5"><Icon name="location_on" className="!text-[17px]" />{user.location || 'Academic network'}</span>
                   <span className="hidden text-outline-variant sm:inline">•</span>
-                  <span>{user.role === 'faculty' ? 'Faculty' : user.role === 'prospective' ? 'Prospective student' : 'Student / scholar'}</span>
+                  <span>{user.role === 'mentor' ? 'Mentor' : user.role === 'faculty' ? 'Faculty' : user.role === 'prospective' ? 'Prospective student' : 'Student / scholar'}</span>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <VerificationBadge verification={verification} />

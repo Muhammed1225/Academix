@@ -62,12 +62,17 @@ export interface Channel {
   color: string;
 }
 
-export interface Ama {
-  when: string;
+export interface Event {
+  id: string;
+  photos: string[];
+  time: string;
+  location: string;
+  format: string;
+  entryRequirements: string;
   tag: string;
   title: string;
+  description: string;
   host: string;
-  cta: string;
   attending?: number;
 }
 

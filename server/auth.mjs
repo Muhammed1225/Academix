@@ -9,6 +9,7 @@ import { handleSubscriptions, hasSubscriptionFeature } from './subscriptions.mjs
 const scrypt = promisify(scryptCallback);
 const dataFile = resolve(process.env.AUTH_DATA_FILE || resolve(dirname(fileURLToPath(import.meta.url)), 'data', 'users.json'));
 const notificationsFile = resolve(dirname(dataFile), 'notifications.json');
+const eventApplicationsFile = resolve(dirname(dataFile), 'event-applications.json');
 const verificationDirectory = resolve(dirname(dataFile), 'verification-documents');
 const catalogDirectory = resolve(dirname(dirname(fileURLToPath(import.meta.url))), 'data');
 const profileFrameIds = new Set(JSON.parse(await readFile(resolve(catalogDirectory, '..', 'shared', 'profile-frames.json'), 'utf8'))
@@ -26,6 +27,8 @@ const users = new Map();
 const peopleIndexes = { universities: new Map(), dreamUniversities: new Map(), majors: new Map(), enrollmentYears: new Map() };
 let notificationData = { items: [], preferences: {}, readConversations: {} };
 let notificationSaveQueue = Promise.resolve();
+let eventApplications = [];
+let eventApplicationSaveQueue = Promise.resolve();
 const profileBannerBackgrounds = new Set([
   'academix',
   'deep-blue',
@@ -179,6 +182,13 @@ try {
   if (error.code !== 'ENOENT') throw error;
 }
 
+try {
+  const saved = JSON.parse(await readFile(eventApplicationsFile, 'utf8'));
+  if (Array.isArray(saved)) eventApplications = saved;
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
+
 async function saveUsers() {
   const tempFile = `${dataFile}.tmp`;
   await mkdir(dirname(dataFile), { recursive: true, mode: 0o700 });
@@ -195,6 +205,23 @@ function saveNotifications() {
     await rename(tempFile, notificationsFile);
   });
   notificationSaveQueue = save.catch(() => {});
+  return save;
+}
+
+function saveEventApplication(application) {
+  const save = eventApplicationSaveQueue.then(async () => {
+    if (eventApplications.some((item) => item.userId === application.userId && item.eventId === application.eventId)) {
+      return false;
+    }
+    const updatedApplications = [...eventApplications, application];
+    const tempFile = `${eventApplicationsFile}.${randomUUID()}.tmp`;
+    await mkdir(dirname(eventApplicationsFile), { recursive: true, mode: 0o700 });
+    await writeFile(tempFile, JSON.stringify(updatedApplications), { mode: 0o600 });
+    await rename(tempFile, eventApplicationsFile);
+    eventApplications = updatedApplications;
+    return true;
+  });
+  eventApplicationSaveQueue = save.catch(() => {});
   return save;
 }
 
@@ -553,6 +580,64 @@ function notificationUser(req) {
   return null;
 }
 
+async function handleEventApplications(req, res) {
+  if (req.method !== 'POST') {
+    sendJson(res, 405, { error: 'Use POST to submit an event application.' }, { Allow: 'POST' });
+    return;
+  }
+  const user = notificationUser(req);
+  if (!user) {
+    sendJson(res, 401, { error: 'Sign in to apply for this event.' });
+    return;
+  }
+  if (!req.headers['content-type']?.startsWith('application/json')) {
+    sendJson(res, 415, { error: 'Expected a JSON request.' });
+    return;
+  }
+
+  try {
+    const input = await readBody(req, 8192);
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      sendJson(res, 400, { error: 'Enter valid event application details.' });
+      return;
+    }
+    const eventId = typeof input.eventId === 'string' ? input.eventId.trim() : '';
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
+    const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+    const message = typeof input.message === 'string' ? input.message.trim() : '';
+    if (!/^[\w-]{1,120}$/.test(eventId) || !name || name.length > 100 ||
+        !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254 ||
+        message.length < 20 || message.length > 1000) {
+      sendJson(res, 400, { error: 'Provide a valid name, email, and a 20–1000 character application message.' });
+      return;
+    }
+
+    const application = {
+      id: randomUUID(),
+      eventId,
+      userId: user.id,
+      name,
+      email,
+      message,
+      createdAt: new Date().toISOString(),
+    };
+    if (!await saveEventApplication(application)) {
+      sendJson(res, 409, { error: 'You have already applied to this event.' });
+      return;
+    }
+    sendJson(res, 201, {
+      application: { id: application.id, eventId: application.eventId, createdAt: application.createdAt },
+    });
+  } catch (error) {
+    if (error instanceof SyntaxError || error.message === 'Request too large') {
+      sendJson(res, 400, { error: 'Enter valid event application details.' });
+    } else {
+      console.error('Unable to save event application:', error);
+      sendJson(res, 500, { error: 'Unable to save your application. Please try again.' });
+    }
+  }
+}
+
 function notificationSummary(userId) {
   const userItems = notificationData.items.filter((item) => item.userId === userId);
   return {
@@ -793,6 +878,10 @@ function decodeIdentityDocument(document) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (await handleSubscriptions(req, res, url, authenticatedSession(req).user, users, saveUsers, publicUser)) return;
+  if (url.pathname === '/api/events/applications') {
+    await handleEventApplications(req, res);
+    return;
+  }
   if (url.pathname.startsWith('/api/people/')) {
     handlePublicPerson(req, res, url.pathname.slice('/api/people/'.length));
     return;

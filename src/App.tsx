@@ -23,6 +23,7 @@ import NotificationsPage from './pages/NotificationsPage';
 import MentorsPage from './pages/MentorsPage';
 import SubscriptionPage from './pages/SubscriptionPage';
 import CheckoutPage from './pages/CheckoutPage';
+import EventsPage from './pages/EventsPage';
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -79,6 +80,8 @@ export default function App() {
           <Route path="inbox/:conversationId" element={<InboxPage />} />
           <Route path="compose" element={<ComposePage />} />
           <Route path="search" element={<SearchPage />} />
+          <Route path="events" element={<EventsPage />} />
+          <Route path="events/:eventId" element={<EventsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="mentors" element={<MentorsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
