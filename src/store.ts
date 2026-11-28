@@ -101,7 +101,7 @@ interface AppState {
   vote: (postId: string, direction: 1 | -1) => void;
   toggleBookmark: (postId: string) => void;
   addComment: (postId: string, text: string) => void;
-  publish: (input: { title: string; body: string; forum: string; anonymous: boolean; image?: Post['image']; universityId?: string }) => void;
+  publish: (input: { title: string; body: string; forum: string; anonymous: boolean; image?: Post['image']; universityId?: string; partnershipCompetition?: string }) => void;
   createGroup: (input: { name: string; bio: string; picture?: string; members: GroupMember[] }) => string | null;
   saveMentorQuestion: (input: { question: string; mentorId: string }) => void;
 
@@ -202,7 +202,7 @@ export const useApp = create<AppState>((set, get) => ({
       })),
     })),
 
-  publish: ({ title, body, forum, anonymous, image, universityId }) =>
+  publish: ({ title, body, forum, anonymous, image, universityId, partnershipCompetition }) =>
     set((s) => ({
       posts: [
         {
@@ -233,6 +233,7 @@ export const useApp = create<AppState>((set, get) => ({
           ...(image ? { image } : {}),
           channelId: channelForForum(forum),
           ...(universityId ? { universityId } : {}),
+          ...(partnershipCompetition ? { partnershipCompetition } : {}),
           tabs: ['trending', 'latest'],
           votes: 0,
           likes: 0,

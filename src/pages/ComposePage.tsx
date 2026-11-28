@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { Avatar, Icon, Modal, cx } from '../components/ui';
 import { sanitizeRichText } from '../components/RichText';
-import { colleges, composerForums } from '../data/mock';
+import { colleges, composerForums, events } from '../data/mock';
 import { displayName } from '../data/userIdentity';
 import { useApp } from '../store';
 import { canUseProfileFrames } from '../data/profileFrames';
@@ -19,6 +19,9 @@ const attachmentTypes = [
   { icon: 'poll', label: 'Student Poll' },
   { icon: 'link', label: 'Course Link' },
 ];
+const partnershipCompetitions = events
+  .filter((event) => event.filterMetadata.participation.includes('Team-Based') || event.filterMetadata.participation.includes('Team Formation Available'))
+  .map((event) => event.title);
 
 function nextLocalMinute() {
   const date = new Date();
@@ -97,6 +100,9 @@ export default function ComposePage() {
   const [forum, setForum] = useState(composerForums[0]);
   const [replyVisibility, setReplyVisibility] = useState('Everyone');
   const [anonymous, setAnonymous] = useState(false);
+  const [partnershipCompetition, setPartnershipCompetition] = useState('');
+  const [draftPartnershipCompetition, setDraftPartnershipCompetition] = useState('');
+  const [partnershipModalOpen, setPartnershipModalOpen] = useState(false);
   const [attachments, setAttachments] = useState<string[]>([]);
   const [image, setImage] = useState<{ fileName: string; src: string } | null>(null);
   const [imageError, setImageError] = useState('');
@@ -113,7 +119,7 @@ export default function ComposePage() {
   const university = colleges.find((college) => college.id === universityId);
   const askingAffiliatedStudents = searchParams.get('intent') === 'question' && Boolean(university);
 
-  const dirty = Boolean(title || bodyText || attachments.length || image || scheduledFor);
+  const dirty = Boolean(title || bodyText || attachments.length || image || scheduledFor || partnershipCompetition);
   const error =
     title.trim().length < 8 ? 'Add a descriptive title (8+ characters)' : bodyText.trim().length < MIN_BODY ? `Write at least ${MIN_BODY} characters` : null;
 
@@ -269,6 +275,7 @@ export default function ComposePage() {
       anonymous,
       image: image ?? undefined,
       universityId: university?.id,
+      partnershipCompetition: partnershipCompetition || undefined,
     });
     showToast(anonymous ? 'Dispatch published anonymously' : 'Dispatch published to the feed', 'send');
     navigate('/');
@@ -333,6 +340,45 @@ export default function ComposePage() {
               <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} className="peer sr-only" />
               <span className="relative h-6 w-11 rounded-full bg-outline-variant transition peer-checked:bg-secondary after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
             </label>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-outline-variant/50 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-primary">Competition partnership</p>
+              <p className="mt-0.5 text-xs text-on-surface-variant">
+                Find teammates for a competition or team event.
+                {partnershipCompetition && <span className="ml-1 font-semibold text-secondary">{partnershipCompetition}</span>}
+              </p>
+            </div>
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+              <span className="sr-only">Enable competition partnership</span>
+              <input
+                type="checkbox"
+                checked={Boolean(partnershipCompetition)}
+                onChange={(event) => {
+                  if (event.target.checked) {
+                    setDraftPartnershipCompetition(partnershipCompetition);
+                    setPartnershipModalOpen(true);
+                  } else {
+                    setPartnershipCompetition('');
+                  }
+                }}
+                className="peer sr-only"
+              />
+              <span className="relative h-6 w-11 rounded-full bg-outline-variant transition peer-checked:bg-secondary after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
+            </label>
+            {partnershipCompetition && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftPartnershipCompetition(partnershipCompetition);
+                  setPartnershipModalOpen(true);
+                }}
+                className="text-sm font-semibold text-secondary hover:underline"
+              >
+                Change
+              </button>
+            )}
           </div>
 
           <label className="block text-sm font-semibold">
@@ -573,6 +619,41 @@ export default function ComposePage() {
             <button type="button" onClick={() => setScheduleOpen(false)} className="btn-outline">Cancel</button>
             <button type="button" onClick={saveSchedule} className="btn-primary">
               <Icon name="schedule" /> Save Schedule
+            </button>
+          </div>
+        </div>
+      </Modal>
+      <Modal open={partnershipModalOpen} onClose={() => setPartnershipModalOpen(false)} label="Choose a competition" width="max-w-md">
+        <div className="space-y-4 p-6">
+          <div>
+            <h2 className="font-headline text-xl font-semibold text-primary">Find competition teammates</h2>
+            <p className="mt-1 text-sm text-on-surface-variant">Choose the competition or team event you want to assemble a team for.</p>
+          </div>
+          <label className="block text-sm font-semibold">
+            Competition or event
+            <select
+              value={draftPartnershipCompetition}
+              onChange={(event) => setDraftPartnershipCompetition(event.target.value)}
+              className="input mt-1.5"
+            >
+              <option value="">Select a competition or event</option>
+              {partnershipCompetitions.map((competition) => (
+                <option key={competition} value={competition}>{competition}</option>
+              ))}
+            </select>
+          </label>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-outline" onClick={() => setPartnershipModalOpen(false)}>Cancel</button>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={!draftPartnershipCompetition}
+              onClick={() => {
+                setPartnershipCompetition(draftPartnershipCompetition);
+                setPartnershipModalOpen(false);
+              }}
+            >
+              Save partnership
             </button>
           </div>
         </div>
