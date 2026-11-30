@@ -1,115 +1,125 @@
-import { useEffect, useState } from 'react';
+import { useT, tr } from '../i18n';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 
 import ConnectionRequestModal from '../components/ConnectionRequestModal';
 import PostCard from '../components/PostCard';
-import UserAvatar from '../components/UserAvatar';
 import { SocialNetworksProfileControl } from '../components/SocialNetworks';
 import { Avatar, Icon, Tag, VerificationBadge } from '../components/ui';
-import { people, posts } from '../data/mock';
-import { getPublicPerson, type PeoplePerson } from '../peopleService';
+import { getPublicPerson, searchPeople, type PeoplePerson } from '../peopleService';
+import { fetchFeed } from '../contentService';
+import { sendConnectionRequest } from '../connectionService';
+import { useMentorDirectory } from '../catalogStore';
+import { errorMessage } from '../api';
+import type { Person, Post } from '../data/types';
+
+function toPerson(entry: PeoplePerson): Person {
+  const subtitle = entry.role === 'faculty'
+    ? [entry.title, entry.department, entry.universityShortName].filter(Boolean).join(' · ')
+    : [entry.major, entry.universityShortName].filter(Boolean).join(' · ');
+  return {
+    id: entry.id,
+    name: entry.name,
+    subtitle: subtitle || (entry.role === 'prospective' ? tr('Prospective student') : tr('Academix community member')),
+    verification: entry.verified ? (entry.role === 'faculty' ? 'gold' : 'edu') : entry.role === 'prospective' ? 'prospective' : 'unverified',
+    ...(entry.avatar ? { avatar: entry.avatar } : {}),
+    ...(entry.profileFrame ? { profileFrame: entry.profileFrame } : {}),
+    interests: entry.interests ?? [],
+    ...(entry.biography ? { about: entry.biography } : {}),
+    ...(entry.location ? { location: entry.location } : {}),
+    ...(entry.university ? { education: [entry.university, entry.major].filter(Boolean).join(' • ') } : {}),
+    ...(entry.socialNetworks ? { socialNetworks: entry.socialNetworks } : {}),
+  };
+}
 import { useApp } from '../store';
 
 export default function PersonProfilePage() {
+  const t = useT();
   const { personId = '' } = useParams();
   const navigate = useNavigate();
-  const person = Object.values(people).find((entry) => entry.id === personId);
   const showToast = useApp((s) => s.showToast);
   const openMiniChatForPerson = useApp((s) => s.openMiniChatForPerson);
   const currentUser = useApp((s) => s.user);
   const [directoryPerson, setDirectoryPerson] = useState<PeoplePerson | null>(null);
-  const [directoryLoading, setDirectoryLoading] = useState(!person);
+  const [directoryLoading, setDirectoryLoading] = useState(true);
+  const [authoredPosts, setAuthoredPosts] = useState<Post[]>([]);
+  const [recommendations, setRecommendations] = useState<{ person: Person; sharedInterests: string[] }[]>([]);
+  const mentorDirectory = useMentorDirectory();
+  const mentorProfile = mentorDirectory.find((mentor) => mentor.userId === personId);
+  const person = useMemo(() => (directoryPerson ? toPerson(directoryPerson) : undefined), [directoryPerson]);
   const [directoryError, setDirectoryError] = useState('');
   const [connectionRequested, setConnectionRequested] = useState(false);
   const [connectionDialogOpen, setConnectionDialogOpen] = useState(false);
   const [requestedProfiles, setRequestedProfiles] = useState<string[]>([]);
 
   useEffect(() => {
-    if (person) return;
     const controller = new AbortController();
     setDirectoryLoading(true);
     setDirectoryError('');
     void getPublicPerson(personId, currentUser?.id ?? '', controller.signal)
-      .then(setDirectoryPerson)
+      .then((result) => {
+        setDirectoryPerson(result);
+        setConnectionRequested(result?.connectionStatus === 'pending-sent' || result?.connectionStatus === 'connected');
+      })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) setDirectoryError(error instanceof Error ? error.message : 'Unable to load this profile.');
+        if (!controller.signal.aborted) setDirectoryError(error instanceof Error ? error.message : tr('Unable to load this profile.'));
       })
       .finally(() => {
         if (!controller.signal.aborted) setDirectoryLoading(false);
       });
+    fetchFeed({ authorId: personId }).then((page) => { if (!controller.signal.aborted) setAuthoredPosts(page.items); }).catch(() => undefined);
     return () => controller.abort();
-  }, [person, personId, currentUser?.id]);
+  }, [personId, currentUser?.id]);
+
+  useEffect(() => {
+    if (!directoryPerson?.interests?.length) {
+      setRecommendations([]);
+      return;
+    }
+    const controller = new AbortController();
+    searchPeople({
+      roles: [], universities: [], majors: [], years: [], levels: [], interests: directoryPerson.interests.slice(0, 30),
+      query: '', sort: 'best-match', location: '', graduationYears: [], intakeYears: [], languages: [],
+      openToMessages: false, openToMentoring: false, verifiedOnly: false,
+    }, currentUser?.id ?? '', controller.signal)
+      .then((result) => setRecommendations(result.items
+        .filter((item) => item.id !== directoryPerson.id)
+        .slice(0, 3)
+        .map((item) => ({
+          person: toPerson(item),
+          sharedInterests: (item.interests ?? []).filter((interest) => directoryPerson.interests?.includes(interest)),
+        }))))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [directoryPerson, currentUser?.id]);
+
+  const connect = (id: string, name: string, onSent: () => void) => {
+    if (!currentUser) {
+      useApp.getState().setAuthOpen(true);
+      return;
+    }
+    sendConnectionRequest(id, '')
+      .then(() => {
+        onSent();
+        showToast(tr('Connection request sent to {p0}', { p0: name }), 'person_add');
+      })
+      .catch((reason) => showToast(errorMessage(reason, 'Unable to send the connection request.'), 'error'));
+  };
 
   if (!person) {
     if (directoryLoading) {
-      return <div role="status" className="card mx-auto max-w-xl p-8 text-center text-on-surface-variant">Loading profile…</div>;
-    }
-    if (directoryPerson) {
-      const roleLabel = directoryPerson.role === 'student' ? 'Student / Scholar' : directoryPerson.role === 'faculty' ? 'Faculty representative' : 'Prospective student';
-      const yearLabel = directoryPerson.role === 'prospective'
-        ? 'Prospective'
-        : directoryPerson.role === 'faculty'
-          ? [directoryPerson.title, directoryPerson.department].filter(Boolean).join(' · ')
-          : directoryPerson.graduatedYear
-            ? `Graduated ${directoryPerson.graduatedYear}`
-            : directoryPerson.year
-              ? `Year ${directoryPerson.year}${directoryPerson.programmeDurationYears ? `/${directoryPerson.programmeDurationYears}` : ''}`
-              : '';
-      return (
-        <section className="card mx-auto max-w-2xl p-6 sm:p-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-            <UserAvatar src={directoryPerson.avatar || undefined} name={directoryPerson.name} size={88} profileFrame={directoryPerson.profileFrame} />
-            <div className="min-w-0 flex-1">
-              <h1 className="font-headline text-2xl font-semibold text-primary">{directoryPerson.name}</h1>
-              <Tag tone="green" className="mt-2">{roleLabel}</Tag>
-              {directoryPerson.university && <p title={directoryPerson.university} className="mt-4 text-sm text-on-surface">{directoryPerson.universityShortName} · {directoryPerson.university}</p>}
-              {directoryPerson.major && <p className="mt-1 text-sm text-on-surface-variant">{directoryPerson.major}</p>}
-              {yearLabel && <p className="mt-1 text-sm text-on-surface-variant">{yearLabel}</p>}
-              {directoryPerson.sharedInterests.length > 0 && <p className="mt-3 text-sm text-on-surface-variant">{directoryPerson.sharedInterests.length} shared interests</p>}
-              <div className="mt-3">
-                <SocialNetworksProfileControl values={directoryPerson.socialNetworks} />
-              </div>
-              <div className="mt-5 flex flex-wrap gap-2">
-                <button type="button" disabled={connectionRequested} onClick={() => {
-                  setConnectionRequested(true);
-                  showToast(`Connection request sent to ${directoryPerson.name}`, 'person_add');
-                }} className={connectionRequested ? 'btn-outline' : 'btn-primary'}>
-                  <Icon name={connectionRequested ? 'check' : 'person_add'} />{connectionRequested ? 'Request sent' : 'Connect'}
-                </button>
-                <button type="button" onClick={() => openMiniChatForPerson({
-                  id: directoryPerson.id,
-                  name: directoryPerson.name,
-                  subtitle: [directoryPerson.major, directoryPerson.universityShortName].filter(Boolean).join(' · '),
-                  avatar: directoryPerson.avatar,
-                  profileFrame: directoryPerson.profileFrame,
-                })} className="btn-outline"><Icon name="mail" />Message</button>
-              </div>
-            </div>
-          </div>
-        </section>
-      );
+      return <div role="status" className="card mx-auto max-w-xl p-8 text-center text-on-surface-variant">{t('profile.loadingProfile', 'Loading profile…')}</div>;
     }
     return (
       <div className="mx-auto max-w-xl rounded-xl border border-outline-variant/50 bg-white p-8 text-center">
         <Icon name="person_off" className="!text-5xl text-outline-variant" />
-        <h1 className="mt-3 font-headline text-2xl font-semibold text-primary">Profile not found</h1>
+        <h1 className="mt-3 font-headline text-2xl font-semibold text-primary">{t('profile.profileNotFound', 'Profile not found')}</h1>
         <p className="mt-2 text-sm text-on-surface-variant">{directoryError || 'We could not find this profile. It may have been removed or is no longer available.'}</p>
-        <Link to="/" className="btn-primary mt-5">Return to feed</Link>
+        <Link to="/" className="btn-primary mt-5">{t('profile.returnToFeed', 'Return to feed')}</Link>
       </div>
     );
   }
-  if (person.id === 'maya') return <Navigate to="/mentors/maya" replace />;
-
-  const authoredPosts = posts.filter((post) => post.author.id === person.id);
-  const recommendations = Object.values(people)
-    .filter((candidate) => candidate.id !== person.id && candidate.id !== 'anon' && candidate.id !== 'anon-ivy')
-    .map((candidate) => ({
-      person: candidate,
-      sharedInterests: candidate.interests?.filter((interest) => person.interests?.includes(interest)) ?? [],
-    }))
-    .filter(({ sharedInterests }) => sharedInterests.length > 0)
-    .sort((a, b) => b.sharedInterests.length - a.sharedInterests.length)
-    .slice(0, 3);
+  if (mentorProfile) return <Navigate to={`/mentors/${mentorProfile.id}`} replace />;
 
   return (
     <div className="mx-auto grid max-w-5xl items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
@@ -137,13 +147,13 @@ export default function PersonProfilePage() {
                   className={connectionRequested ? 'btn-outline flex-1 sm:flex-none' : 'btn-primary flex-1 sm:flex-none'}
                 >
                   <Icon name={connectionRequested ? 'check' : 'person_add'} />
-                  {connectionRequested ? 'Pending' : 'Connect'}
+                  {connectionRequested ? tr('Pending') : tr('Connect')}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     const conversationId = openMiniChatForPerson(person);
-                    navigate(`/inbox/${conversationId}`);
+                    if (conversationId) navigate(`/inbox/${conversationId}`);
                   }}
                   className="btn-outline flex-1 sm:flex-none"
                 >
@@ -178,7 +188,7 @@ export default function PersonProfilePage() {
         {(person.about || person.socialNetworks) && (
           <section className="card p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-headline text-xl font-semibold text-primary">About</h2>
+              <h2 className="font-headline text-xl font-semibold text-primary">{t('profile.about', 'About')}</h2>
               <SocialNetworksProfileControl values={person.socialNetworks} />
             </div>
             {person.about && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-on-surface-variant">{person.about}</p>}
@@ -188,8 +198,8 @@ export default function PersonProfilePage() {
         <section className="card overflow-hidden">
           <div className="flex items-center justify-between px-5 pt-5 sm:px-6">
             <div>
-              <h2 className="font-headline text-xl font-semibold text-primary">Activity</h2>
-              <p className="mt-1 text-sm text-on-surface-variant">Posts shared with the Academix community</p>
+              <h2 className="font-headline text-xl font-semibold text-primary">{t('profile.activity', 'Activity')}</h2>
+              <p className="mt-1 text-sm text-on-surface-variant">{t('profile.postsSharedWithTheAcademix', 'Posts shared with the Academix community')}</p>
             </div>
             <Tag tone="blue">{authoredPosts.length} {authoredPosts.length === 1 ? 'post' : 'posts'}</Tag>
           </div>
@@ -197,7 +207,7 @@ export default function PersonProfilePage() {
             {authoredPosts.length > 0 ? authoredPosts.map((post) => <PostCard key={post.id} post={post} interactive={false} />) : (
               <div className="rounded-xl bg-surface-container-low p-6 text-center">
                 <Icon name="edit_note" className="text-secondary" />
-                <p className="mt-2 text-sm text-on-surface-variant">No public posts yet.</p>
+                <p className="mt-2 text-sm text-on-surface-variant">{t('profile.noPublicPostsYet', 'No public posts yet.')}</p>
               </div>
             )}
           </div>
@@ -206,8 +216,8 @@ export default function PersonProfilePage() {
 
       <aside className="space-y-5">
         <section className="card p-5 sm:p-6">
-          <h2 className="font-headline text-lg font-semibold text-primary">People you may be interested in</h2>
-          <p className="mt-1 text-sm text-on-surface-variant">Suggested based on shared academic interests</p>
+          <h2 className="font-headline text-lg font-semibold text-primary">{t('profile.peopleYouMayBeInterested', 'People you may be interested in')}</h2>
+          <p className="mt-1 text-sm text-on-surface-variant">{t('profile.suggestedBasedOnSharedAcademic', 'Suggested based on shared academic interests')}</p>
           <div className="mt-4 divide-y divide-outline-variant/50">
             {recommendations.length ? recommendations.map(({ person: recommended, sharedInterests }) => {
               const requestSent = requestedProfiles.includes(recommended.id);
@@ -231,27 +241,26 @@ export default function PersonProfilePage() {
                     type="button"
                     disabled={requestSent}
                     onClick={() => {
-                      setRequestedProfiles((current) => [...current, recommended.id]);
-                      showToast(`Connection request sent to ${recommended.name}`, 'person_add');
+                      connect(recommended.id, recommended.name, () => setRequestedProfiles((current) => [...current, recommended.id]));
                     }}
                     className="mt-3 inline-flex items-center gap-1 rounded-full border border-secondary px-3 py-1 text-xs font-semibold text-secondary transition hover:bg-secondary-fixed disabled:cursor-default disabled:opacity-70"
                   >
                     <Icon name={requestSent ? 'check' : 'person_add'} className="!text-[15px]" />
-                    {requestSent ? 'Request sent' : 'Connect'}
+                    {requestSent ? tr('Request sent') : tr('Connect')}
                   </button>
                 </div>
               );
             }) : (
               <p className="py-4 text-sm text-on-surface-variant">
-                Add interests to this profile to see people with shared academic interests.
+                {tr('Add interests to this profile to see people with shared academic interests.')}
               </p>
             )}
           </div>
         </section>
         {person.interests && person.interests.length > 0 && (
           <section className="card p-5 sm:p-6">
-            <h2 className="font-headline text-lg font-semibold text-primary">Interests</h2>
-            <p className="mt-1 text-sm text-on-surface-variant">Topics this member is exploring</p>
+            <h2 className="font-headline text-lg font-semibold text-primary">{t('profile.interests', 'Interests')}</h2>
+            <p className="mt-1 text-sm text-on-surface-variant">{t('profile.topicsThisMemberIsExploring', 'Topics this member is exploring')}</p>
             <div className="mt-4 flex flex-wrap gap-2">
               {person.interests.map((interest) => (
                 <Tag key={interest} tone="blue">{interest}</Tag>
@@ -260,26 +269,26 @@ export default function PersonProfilePage() {
           </section>
         )}
         <section className="card p-5 sm:p-6">
-          <h2 className="font-headline text-lg font-semibold text-primary">Profile details</h2>
+          <h2 className="font-headline text-lg font-semibold text-primary">{t('profile.profileDetails', 'Profile details')}</h2>
           <dl className="mt-4 space-y-4">
             <div className="flex gap-3">
               <Icon name="school" className="text-secondary" />
               <div>
-                <dt className="text-xs text-on-surface-variant">Education</dt>
+                <dt className="text-xs text-on-surface-variant">{t('profile.education', 'Education')}</dt>
                 <dd className="mt-0.5 text-sm font-medium text-primary">{person.education ?? 'Not specified'}</dd>
               </div>
             </div>
             <div className="flex gap-3">
               <Icon name="verified_user" className="text-secondary" />
               <div>
-                <dt className="text-xs text-on-surface-variant">Account status</dt>
+                <dt className="text-xs text-on-surface-variant">{t('profile.accountStatus', 'Account status')}</dt>
                 <dd className="mt-0.5 text-sm font-medium text-primary">{person.badge ?? 'Academix member'}</dd>
               </div>
             </div>
           </dl>
         </section>
         <p className="px-2 text-xs leading-relaxed text-on-surface-variant">
-          Academix profiles help students and educators find people with shared academic interests.
+          {tr('Academix profiles help students and educators find people with shared academic interests.')}
         </p>
       </aside>
       <ConnectionRequestModal

@@ -1,3 +1,4 @@
+import { useT, tr } from '../i18n';
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 
@@ -6,7 +7,7 @@ import PostCard from '../components/PostCard';
 import { Avatar, Icon, SectionHeader, Tag, cx } from '../components/ui';
 import { saveProfile } from '../authService';
 import { universityOptionId } from '../data/educationOptions';
-import { colleges } from '../data/mock';
+import { useColleges, useCollegesLoaded } from '../catalogStore';
 import bhosInfo from '../../data/bhosinfo.txt?raw';
 import type { College, Post } from '../data/types';
 import { useApp } from '../store';
@@ -17,7 +18,7 @@ function DiscussionsSection({ college }: { college: College }) {
   return (
     <section className="card p-6">
       <SectionHeader
-        title="Unfiltered Student Discussions"
+        title={tr('Unfiltered Student Discussions')}
         subtitle={`Crowdsourced answers from students and alumni in the ${college.shortName} network.`}
         icon="forum"
         action={
@@ -28,7 +29,7 @@ function DiscussionsSection({ college }: { college: College }) {
             <Link to={`/compose?university=${encodeURIComponent(college.id)}&intent=question`} className="btn-primary !h-9 !px-3 text-xs">
               <Icon name="forum" className="!text-[18px]" /> Ask campus community
             </Link>
-            <span className="chip bg-surface-container-low text-on-surface-variant"><Icon name="tune" className="!text-[16px]" /> Most Helpful</span>
+            <span className="chip bg-surface-container-low text-on-surface-variant"><Icon name="tune" className="!text-[16px]" /> {tr('Most Helpful')}</span>
           </div>
         }
       />
@@ -59,7 +60,7 @@ function PopularMajorsSection({ college }: { college: College }) {
         icon="school"
         action={
           <Link to={`/colleges/${college.id}/majors`} className="text-sm font-semibold text-secondary hover:underline">
-            View all majors
+            {tr('View all majors')}
           </Link>
         }
       />
@@ -88,16 +89,16 @@ function Sidebar({ college, onViewInsights }: { college: College; onViewInsights
     <div className="space-y-4">
       <div className="card p-5">
         <SectionHeader
-          title="Acceptance Requirements"
+          title={tr('Acceptance Requirements')}
           icon="rule"
           action={
             <button type="button" onClick={onViewInsights} className="text-right text-xs font-semibold text-secondary hover:underline">
-              Admission insights
+              {tr('Admission insights')}
             </button>
           }
         />
         <p className="mb-3 text-xs leading-relaxed text-on-surface-variant">
-          Illustrative DIM-scale estimates out of 700, not official university cutoffs.
+          {tr('Illustrative DIM-scale estimates out of 700, not official university cutoffs.')}
         </p>
         <div className="space-y-3">
           {college.majors.map((major) => (
@@ -121,7 +122,7 @@ function Sidebar({ college, onViewInsights }: { college: College; onViewInsights
       </div>
 
       <div id="mentors" className="card scroll-mt-24 p-5">
-        <SectionHeader title="Mentors" subtitle="Connect with students and alumni from the university network." icon="group" />
+        <SectionHeader title={tr('Mentors')} subtitle="Connect with students and alumni from the university network." icon="group" />
         <div className="mt-2 divide-y divide-outline-variant/40">
           {college.mentors.slice(0, 3).map((mentor) => (
             <SuggestedConnection key={mentor.id} mentor={mentor} />
@@ -149,7 +150,7 @@ function UniversityNewsSection({ college, posts }: { college: College; posts: Po
         <div className="space-y-4">{relatedPosts.map((post) => <PostCard key={post.id} post={post} interactive={false} />)}</div>
       ) : (
         <div className="rounded-xl bg-surface-container-low p-4">
-          <p className="text-sm text-on-surface-variant">No university news has been shared yet.</p>
+          <p className="text-sm text-on-surface-variant">{tr('No university news has been shared yet.')}</p>
           <Link to={`/compose?university=${encodeURIComponent(college.id)}`} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-secondary hover:underline">
             Share a university update <Icon name="arrow_forward" className="!text-[17px]" />
           </Link>
@@ -193,17 +194,20 @@ function SuggestedConnection({ mentor }: { mentor: College['mentors'][number] })
       </div>
       <button
         type="button"
-        onClick={() => showToast(`Connection request sent to ${mentor.name}`, 'person_add')}
+        onClick={() => showToast(tr('Connection request sent to {p0}', { p0: mentor.name }), 'person_add')}
         className="btn-outline !h-8 !px-2.5 text-xs"
       >
-        Connect
+        {tr('Connect')}
       </button>
     </div>
   );
 }
 
 export default function CollegeHubPage() {
+  const t = useT();
   const { collegeId } = useParams();
+  const colleges = useColleges();
+  const collegesLoaded = useCollegesLoaded();
   const college = colleges.find((c) => c.id === collegeId);
   const user = useApp((s) => s.user);
   const setAuthenticatedUser = useApp((s) => s.setAuthenticatedUser);
@@ -236,22 +240,23 @@ export default function CollegeHubPage() {
       }
       setAuthenticatedUser({ ...result.user, socialNetworks: user.socialNetworks });
       showToast(isDreamUniversity
-        ? `Removed ${college.name} as your dream university`
-        : `${college.name} set as your dream university`, 'star');
+        ? tr('Removed {p0} as your dream university', { p0: college.name })
+        : tr('{p0} set as your dream university', { p0: college.name }), 'star');
     } catch {
-      showToast('Unable to update your dream university. Please try again.', 'error');
+      showToast(tr('Unable to update your dream university. Please try again.'), 'error');
     } finally {
       setSavingDreamUniversity(false);
     }
   };
 
+  if (!college && !collegesLoaded) return <div className="card p-10 text-center text-sm text-on-surface-variant" role="status">{t('collegeHub.loading', 'Loading…')}</div>;
   if (!college) return <Navigate to="/colleges" replace />;
 
   const tabs: { id: HubTab | 'majors'; label: string; count?: number }[] = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'majors', label: 'Majors Directory', count: college.majorCount },
-    { id: 'insights', label: 'Admissions Insights' },
-    { id: 'qa', label: 'Q&A Board', count: college.questionCount },
+    { id: 'overview', get label() { return tr('Overview'); } },
+    { id: 'majors', get label() { return tr('Majors Directory'); }, count: college.majorCount },
+    { id: 'insights', get label() { return tr('Admissions Insights'); } },
+    { id: 'qa', get label() { return tr('Q&A Board'); }, count: college.questionCount },
   ];
   const about = college.shortName.toLocaleUpperCase('en') === 'BHOS'
     ? bhosInfo.replace(/\s+/g, ' ').trim()
@@ -275,7 +280,7 @@ export default function CollegeHubPage() {
           </span>
           <div className="flex flex-1 flex-wrap items-center gap-2 text-sm text-on-surface-variant">
             <Tag tone="green" icon="verified">
-              Official Hub
+              {tr('Official Hub')}
             </Tag>
             <span className="flex items-center gap-1">
               <Icon name="location_on" className="!text-[16px]" /> {college.location}
@@ -291,7 +296,7 @@ export default function CollegeHubPage() {
               className={cx(isDreamUniversity ? 'btn-outline' : 'btn-primary')}
               onClick={() => void toggleDreamUniversity()}
             >
-              <Icon name="star" fill={isDreamUniversity} /> {savingDreamUniversity ? 'Saving…' : 'Dream University'}
+              <Icon name="star" fill={isDreamUniversity} /> {savingDreamUniversity ? tr('Saving…') : tr('Dream University')}
             </button>
             <Link to="/compose" className="btn-outline">
               <Icon name="question_answer" /> Ask Campus Community
@@ -344,7 +349,7 @@ export default function CollegeHubPage() {
           {tab === 'qa' && <DiscussionsSection college={college} />}
           {tab === 'insights' && (
             <section className="card p-6">
-              <SectionHeader title="Admissions Insights" subtitle="What CMU's committees look for, from verified mentors and officers." icon="insights" />
+              <SectionHeader title={tr('Admissions Insights')} subtitle="What CMU's committees look for, from verified mentors and officers." icon="insights" />
               <ul className="space-y-3 text-sm leading-relaxed">
                 {[
                   'Holistic scoring is real: one deep, well-documented project beats 15 shallow ones.',

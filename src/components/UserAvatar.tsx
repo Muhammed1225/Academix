@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
@@ -196,8 +197,8 @@ export default function UserAvatar({
       {showStatus && (
         <span
           role="img"
-          aria-label={isOnline ? 'Online' : 'Offline'}
-          title={isOnline ? 'Online' : 'Offline'}
+          aria-label={isOnline ? tr('Online') : tr('Offline')}
+          title={isOnline ? tr('Online') : tr('Offline')}
           className={cx(
             'absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white',
             isOnline ? 'bg-emerald-500' : 'bg-slate-400',
@@ -274,7 +275,7 @@ export default function UserAvatar({
           <p title={profileSubtitle ?? subtitle} className="mt-1 line-clamp-2 text-xs text-on-surface-variant">{profileSubtitle ?? subtitle ?? 'Academix community member'}</p>
           <div className="mt-3 flex gap-2">
             <Link to={profileHref} onClick={() => setPopoverPosition(null)} className="btn-outline flex-1 justify-center !px-2 !py-2 text-xs">
-              <Icon name="person" />{isCurrentUser ? 'Edit Profile' : 'View Profile'}
+              <Icon name="person" />{isCurrentUser ? tr('Edit Profile') : tr('View Profile')}
             </Link>
             {messagePerson && !isCurrentUser && (
               <button

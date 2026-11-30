@@ -1,25 +1,36 @@
-/**
- * Sends a connection invitation.
- *
- * TODO: Confirm the production endpoint and response contract with the back-end
- * team. The expected request body is { userId, note }.
- */
-export async function sendConnectionRequest(userId: string, note: string): Promise<void> {
-  const response = await fetch('/api/connections/requests', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'same-origin',
-    body: JSON.stringify({ userId, note }),
-  });
+import { api } from './api';
 
-  if (!response.ok) {
-    let message = 'Unable to send the connection request. Please try again.';
-    try {
-      const result = await response.json() as { error?: string };
-      if (result.error) message = result.error;
-    } catch {
-      // Use the standard message when the endpoint does not return JSON.
-    }
-    throw new Error(message);
-  }
+export interface ConnectionRequest {
+  id: number;
+  person: { id: string; name: string; subtitle: string; avatar?: string; profileFrame?: string; verification: string };
+  note?: string;
+  status: 'pending' | 'accepted' | 'declined';
+  direction: 'incoming' | 'outgoing';
+  createdAt: string;
+  respondedAt?: string;
+}
+
+/** Sends a connection invitation (the addressee gets a notification). */
+export async function sendConnectionRequest(userId: string, note: string): Promise<ConnectionRequest> {
+  return api('/api/connections/requests', { method: 'POST', body: { userId, ...(note.trim() ? { note: note.trim() } : {}) } });
+}
+
+export function listConnectionRequests(direction: 'incoming' | 'outgoing' = 'incoming') {
+  return api<ConnectionRequest[]>(`/api/connections/requests?direction=${direction}`);
+}
+
+export function respondToConnectionRequest(id: number, accept: boolean) {
+  return api<ConnectionRequest>(`/api/connections/requests/${id}/${accept ? 'accept' : 'decline'}`, { method: 'POST' });
+}
+
+export function cancelConnectionRequest(id: number) {
+  return api(`/api/connections/requests/${id}`, { method: 'DELETE' });
+}
+
+export function listConnections() {
+  return api<ConnectionRequest[]>('/api/connections');
+}
+
+export function removeConnection(userId: string) {
+  return api(`/api/connections/${encodeURIComponent(userId)}`, { method: 'DELETE' });
 }

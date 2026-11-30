@@ -1,4 +1,4 @@
-import type { Conversation } from './data/types';
+import { api } from './api';
 import type { AuthenticatedUser } from './store';
 
 export interface NotificationItem {
@@ -48,29 +48,8 @@ export interface NotificationInput {
   conversationId?: string;
 }
 
-function requestHeaders(user: AuthenticatedUser | null, json = false): HeadersInit {
-  return {
-    ...(json ? { 'Content-Type': 'application/json' } : {}),
-    ...(import.meta.env.DEV && user?.id ? { 'X-Academix-Test-User': user.id } : {}),
-  };
-}
-
-async function request<T>(
-  path: string,
-  user: AuthenticatedUser | null,
-  init: RequestInit = {},
-): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    credentials: 'same-origin',
-    headers: {
-      ...requestHeaders(user, init.body !== undefined),
-      ...init.headers,
-    },
-  });
-  const result = await response.json() as T & { error?: string };
-  if (!response.ok) throw new Error(result.error || 'Unable to load notifications.');
-  return result;
+async function request<T>(path: string, _user: AuthenticatedUser | null, init: { method?: string; body?: string } = {}): Promise<T> {
+  return api<T>(path, { method: init.method, ...(init.body !== undefined ? { body: JSON.parse(init.body) as unknown } : {}) });
 }
 
 export function notifyNotificationsChanged() {
@@ -102,20 +81,6 @@ export async function createNotification(
   );
   if (announce) notifyNotificationsChanged();
   return result.notification;
-}
-
-export async function seedUnreadConversationNotifications(user: AuthenticatedUser, conversations: Conversation[]) {
-  await Promise.all(conversations
-    .filter((conversation) => conversation.unread)
-    .map((conversation) => createNotification(user, {
-      id: `seed-${conversation.id}`,
-      type: 'message',
-      senderName: conversation.from.includes('@') ? 'Academix member' : conversation.from,
-      ...(conversation.contactAvatar ? { senderAvatar: conversation.contactAvatar } : {}),
-      text: 'sent you a message',
-      href: `/inbox/${conversation.id}`,
-      conversationId: conversation.id,
-    }, false)));
 }
 
 export async function markNotificationRead(user: AuthenticatedUser, notificationId: string) {

@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 export type GoldRole = 'scholar' | 'faculty';
 export type VerificationMethod = 'identity_document' | 'edu_email';
 export type GoldVerificationErrors = Record<string, string>;
@@ -20,13 +21,13 @@ export function validateGoldVerification({
   const errors: GoldVerificationErrors = {};
   if (!requestGold) return errors;
   if (method === 'edu_email' && !/^[^@\s]+@[^@\s]+\.edu$/i.test(eduEmail.trim())) {
-    errors.eduEmail = 'Enter a valid .edu email address.';
+    errors.eduEmail = tr('Enter a valid .edu email address.');
   }
   if (method === 'identity_document' && !document) {
-    errors.document = `Upload a photo of your ${role === 'faculty' ? 'faculty or work ID' : 'student card'}.`;
+    errors.document = role === 'faculty' ? tr('Upload a photo of your faculty or work ID.') : tr('Upload a photo of your student card.');
   }
   if (document && (!['image/jpeg', 'image/png'].includes(document.type) || document.size > 5 * 1024 * 1024)) {
-    errors.document = 'Choose a JPG or PNG image no larger than 5 MB.';
+    errors.document = tr('Choose a JPG or PNG image no larger than 5 MB.');
   }
   return errors;
 }

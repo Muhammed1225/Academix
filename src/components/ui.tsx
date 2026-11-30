@@ -1,7 +1,7 @@
 import { useEffect, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 
-import { BRAND } from '../data/mock';
+import { BRAND } from '../data/brand';
 import { profileFrames } from '../data/profileFrames';
 import { verificationLabel, type Person, type Verification } from '../data/types';
 

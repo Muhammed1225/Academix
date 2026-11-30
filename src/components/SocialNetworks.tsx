@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useState } from 'react';
 
 import { Icon, Modal } from './ui';
@@ -14,9 +15,9 @@ export interface SocialNetwork {
 export type SocialNetworks = Partial<Record<SocialNetworkKey, string>>;
 
 export const socialNetworks: SocialNetwork[] = [
-  { key: 'instagram', name: 'Instagram', icon: 'photo_camera', placeholder: 'Paste your Instagram link' },
-  { key: 'linkedin', name: 'LinkedIn', icon: 'business_center', placeholder: 'Paste your LinkedIn link' },
-  { key: 'facebook', name: 'Facebook', icon: 'public', placeholder: 'Paste your Facebook link' },
+  { key: 'instagram', name: 'Instagram', icon: 'photo_camera', get placeholder() { return tr('Paste your Instagram link'); } },
+  { key: 'linkedin', name: 'LinkedIn', icon: 'business_center', get placeholder() { return tr('Paste your LinkedIn link'); } },
+  { key: 'facebook', name: 'Facebook', icon: 'public', get placeholder() { return tr('Paste your Facebook link'); } },
 ];
 
 export function savedSocialNetworks(values?: SocialNetworks) {
@@ -78,11 +79,11 @@ export function SocialNetworksModal({
 }) {
   const saved = savedSocialNetworks(values);
   return (
-    <Modal open={open} onClose={onClose} label="Other Networks" width="max-w-md">
+    <Modal open={open} onClose={onClose} label={tr('Other Networks')} width="max-w-md">
       <div className="p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
-          <h2 className="font-headline text-xl font-semibold text-primary">Other Networks</h2>
-          <button type="button" onClick={onClose} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low" aria-label="Close other networks">
+          <h2 className="font-headline text-xl font-semibold text-primary">{tr('Other Networks')}</h2>
+          <button type="button" onClick={onClose} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low" aria-label={tr('Close other networks')}>
             <Icon name="close" />
           </button>
         </div>
@@ -110,7 +111,7 @@ export function SocialNetworksLink({ values, onOpen }: { values?: SocialNetworks
   if (!savedSocialNetworks(values).length) return null;
   return (
     <button type="button" onClick={onOpen} className="text-sm font-semibold text-secondary hover:underline">
-      Show other networks
+      {tr('Show other networks')}
     </button>
   );
 }

@@ -1,9 +1,12 @@
+import { useT, tr } from '../i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { Avatar, Icon, Tag, cx } from '../components/ui';
 import PeopleFilterSelect, { type PeopleFilterOption } from '../components/PeopleFilterSelect';
-import { colleges, people } from '../data/mock';
+import { useColleges, useMentorDirectory } from '../catalogStore';
+import { sendConnectionRequest } from '../connectionService';
+import { errorMessage } from '../api';
 import { defaultInterestEmoji, interestEmojis, interests as signupInterests } from '../data/interestOptions';
 import { majors, universities, universityOptionId } from '../data/educationOptions';
 import type { ConnectionRole } from '../data/types';
@@ -12,19 +15,10 @@ import { useApp } from '../store';
 
 const initialPreferences = ['15-122 Rigor', 'SCS Supplemental Essay'];
 const interestsPerPage = 12;
-const sampleStudentAccounts = [
-  { person: people.sarahLin, role: 'prospective' as const },
-  { person: people.jordanVance, role: 'prospective' as const },
-  { person: people.alexRivera, role: 'scholar' as const },
-];
-const sampleStudentAccountsById = new Map(sampleStudentAccounts.map((account) => [account.person.id, account]));
-const mentorProfilesById = new Map(colleges.flatMap((college) =>
-  college.mentors.map((mentor) => [mentor.id, { college, mentor }] as const),
-));
 const connectionRoles: Record<ConnectionRole, { label: string; icon: string }> = {
-  prospective: { label: 'Prospective student', icon: 'person_search' },
-  scholar: { label: 'Student / Scholar', icon: 'school' },
-  faculty: { label: 'Faculty representative', icon: 'account_balance' },
+  prospective: { get label() { return tr('Prospective student'); }, icon: 'person_search' },
+  scholar: { get label() { return tr('Student / Scholar'); }, icon: 'school' },
+  faculty: { get label() { return tr('Faculty representative'); }, icon: 'account_balance' },
 };
 const connectionRoleIds: ConnectionRole[] = ['prospective', 'scholar', 'faculty'];
 const yearOptions: { id: PeopleYear; label: string }[] = [
@@ -33,25 +27,25 @@ const yearOptions: { id: PeopleYear; label: string }[] = [
   { id: '3', label: '3rd' },
   { id: '4', label: '4th' },
   { id: '5+', label: '5th+' },
-  { id: 'graduate', label: 'Graduate / Alumni' },
+  { id: 'graduate', get label() { return tr('Graduate / Alumni'); } },
 ];
 const degreeLevelOptions: { id: PeopleDegreeLevel; label: string }[] = [
   { id: 'bachelors', label: "Bachelor's" },
   { id: 'masters', label: "Master's" },
-  { id: 'phd', label: 'PhD' },
+  { id: 'phd', get label() { return tr('PhD'); } },
 ];
 const sortOptions: { value: PeopleSort; label: string }[] = [
-  { value: 'best-match', label: 'Best match' },
-  { value: 'same-university', label: 'Same university as me' },
-  { value: 'same-major', label: 'Same major as me' },
-  { value: 'year-ascending', label: 'Year (low to high)' },
-  { value: 'recently-active', label: 'Recently active' },
-  { value: 'name-ascending', label: 'Name (A-Z)' },
+  { value: 'best-match', get label() { return tr('Best match'); } },
+  { value: 'same-university', get label() { return tr('Same university as me'); } },
+  { value: 'same-major', get label() { return tr('Same major as me'); } },
+  { value: 'year-ascending', get label() { return tr('Year (low to high)'); } },
+  { value: 'recently-active', get label() { return tr('Recently active'); } },
+  { value: 'name-ascending', get label() { return tr('Name (A-Z)'); } },
 ];
 const languageOptions = ['Azerbaijani', 'English', 'Turkish', 'Russian', 'Arabic', 'French', 'German', 'Spanish'];
 const peopleFilterConfig = [
-  { id: 'universities', label: 'University', optionsSource: 'universities', searchable: true, hierarchical: false },
-  { id: 'majors', label: 'Major', optionsSource: 'majors', searchable: true, hierarchical: true },
+  { id: 'universities', get label() { return tr('University'); }, optionsSource: 'universities', searchable: true, hierarchical: false },
+  { id: 'majors', get label() { return tr('Major'); }, optionsSource: 'majors', searchable: true, hierarchical: true },
 ] as const;
 
 function majorCategory(name: string) {
@@ -68,6 +62,7 @@ function csvParams(params: URLSearchParams, name: string) {
 }
 
 export default function ConnectionsPage() {
+  const t = useT();
   const showToast = useApp((s) => s.showToast);
   const user = useApp((s) => s.user);
   const openMiniChatForPerson = useApp((s) => s.openMiniChatForPerson);
@@ -87,6 +82,9 @@ export default function ConnectionsPage() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [locationFilter, setLocationFilter] = useState(() => searchParams.get('location') ?? '');
   const [requested, setRequested] = useState<string[]>([]);
+  const colleges = useColleges();
+  const mentorDirectory = useMentorDirectory();
+  const mentorsByUserId = useMemo(() => new Map(mentorDirectory.filter((mentor) => mentor.userId).map((mentor) => [mentor.userId!, mentor])), [mentorDirectory]);
   const [interestSearch, setInterestSearch] = useState('');
   const [visibleInterestCount, setVisibleInterestCount] = useState(interestsPerPage);
   const paramKey = searchParams.toString();
@@ -199,7 +197,7 @@ export default function ConnectionsPage() {
     ...config,
     options: optionsBySource[config.optionsSource],
     selected: selectedByFilter[config.id],
-    placeholder: config.id === 'universities' ? 'Any university' : 'Any major',
+    placeholder: config.id === 'universities' ? tr('Any university') : tr('Any major'),
   }));
   const filteredInterests = signupInterests.filter((interest) =>
     interest.toLocaleLowerCase().includes(interestSearch.trim().toLocaleLowerCase()),
@@ -259,7 +257,7 @@ export default function ConnectionsPage() {
         })
         .catch((error: unknown) => {
           if (controller.signal.aborted) return;
-          setPeopleError(error instanceof Error ? error.message : 'Unable to search people right now.');
+          setPeopleError(error instanceof Error ? error.message : tr('Unable to search people right now.'));
           setPeopleLoading(false);
         });
     }, filters.query || filters.location ? 300 : 0);
@@ -278,8 +276,17 @@ export default function ConnectionsPage() {
   };
 
   const requestConnection = (id: string, name: string) => {
+    if (!user) {
+      useApp.getState().setAuthOpen(true);
+      return;
+    }
     setRequested((current) => (current.includes(id) ? current : [...current, id]));
-    showToast(`Connection request sent to ${name}`, 'person_add');
+    sendConnectionRequest(id, '')
+      .then(() => showToast(tr('Connection request sent to {p0}', { p0: name }), 'person_add'))
+      .catch((reason) => {
+        setRequested((current) => current.filter((item) => item !== id));
+        showToast(errorMessage(reason, 'Unable to send the connection request.'), 'error');
+      });
   };
 
   const clearAll = () => {
@@ -325,7 +332,7 @@ export default function ConnectionsPage() {
       });
     } catch (error) {
       if (controller.signal.aborted) return;
-      setPeopleError(error instanceof Error ? error.message : 'Unable to load more people.');
+      setPeopleError(error instanceof Error ? error.message : tr('Unable to load more people.'));
     } finally {
       if (!controller.signal.aborted) setPeopleLoadingMore(false);
     }
@@ -378,9 +385,9 @@ export default function ConnectionsPage() {
     ...intakeYears.map((id) => ({ key: 'intakeYears', id, label: `Intake ${id}` })),
     ...languages.map((id) => ({ key: 'languages', id, label: id })),
     ...(locationFilter ? [{ key: 'location', id: locationFilter, label: `Location: ${locationFilter}` }] : []),
-    ...(extraFilters.openToMessages ? [{ key: 'openToMessages', id: 'true', label: 'Open to messages' }] : []),
-    ...(extraFilters.openToMentoring ? [{ key: 'openToMentoring', id: 'true', label: 'Open to mentoring' }] : []),
-    ...(extraFilters.verifiedOnly ? [{ key: 'verified', id: 'true', label: 'Verified only' }] : []),
+    ...(extraFilters.openToMessages ? [{ key: 'openToMessages', id: 'true', get label() { return tr('Open to messages'); } }] : []),
+    ...(extraFilters.openToMentoring ? [{ key: 'openToMentoring', id: 'true', get label() { return tr('Open to mentoring'); } }] : []),
+    ...(extraFilters.verifiedOnly ? [{ key: 'verified', id: 'true', get label() { return tr('Verified only'); } }] : []),
   ];
   const toggleParamList = (key: string, selected: string[], value: string) => {
     updateParams({ [key]: selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value] });
@@ -399,24 +406,24 @@ export default function ConnectionsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-32">
       <header>
-        <p className="eyebrow text-secondary">Your academic network</p>
+        <p className="eyebrow text-secondary">{t('connections.yourAcademicNetwork', 'Your academic network')}</p>
         <h1 className="mt-1 font-headline text-3xl font-semibold text-primary">
-          {university ? `Connect with ${university.shortName} Students & Alumni` : 'Make Connections'}
+          {university ? `Connect with ${university.shortName} Students & Alumni` : tr('Make Connections')}
         </h1>
         <p className="mt-2 max-w-2xl text-on-surface-variant">
           {university
-            ? `Browse students and mentors affiliated with ${university.name}. Choose topics to find people with shared interests.`
-            : 'Choose the topics you care about to find students and mentors with shared interests. Recommendations update as you change your preferences.'}
+            ? tr('Browse students and mentors affiliated with {p0}. Choose topics to find people with shared interests.', { p0: university.name })
+            : tr('Choose the topics you care about to find students and mentors with shared interests. Recommendations update as you change your preferences.')}
         </p>
       </header>
 
       <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,13fr)]">
       <section className="card h-full min-w-0 p-5 sm:p-6" aria-labelledby="roles-heading">
         <div className="text-center">
-          <h2 id="roles-heading" className="font-semibold text-primary">Connect with</h2>
-          <p className="mt-1 text-sm text-on-surface-variant">Choose one or more roles to filter people. Leave them unselected to see everyone.</p>
+          <h2 id="roles-heading" className="font-semibold text-primary">{t('connections.connectWith', 'Connect with')}</h2>
+          <p className="mt-1 text-sm text-on-surface-variant">{t('connections.chooseOneOrMoreRoles', 'Choose one or more roles to filter people. Leave them unselected to see everyone.')}</p>
         </div>
-        <div role="group" aria-label="Filter by role" className="mx-auto mt-4 grid max-w-[640px] grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-1">
+        <div role="group" aria-label={tr('Filter by role')} className="mx-auto mt-4 grid max-w-[640px] grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-1">
           {connectionRoleIds.map((id) => {
             const { label, icon } = connectionRoles[id];
             const selected = selectedRoles.includes(id);
@@ -443,8 +450,8 @@ export default function ConnectionsPage() {
 
       <section className="card h-full min-w-0 p-5 sm:p-6" aria-labelledby="find-students-heading">
         <div className="text-center">
-          <h2 id="find-students-heading" className="font-semibold text-primary">Find by university and major</h2>
-          <p className="mt-1 text-sm text-on-surface-variant">Narrow your search to people studying what and where you care about.</p>
+          <h2 id="find-students-heading" className="font-semibold text-primary">{t('connections.findByUniversityAndMajor', 'Find by university and major')}</h2>
+          <p className="mt-1 text-sm text-on-surface-variant">{t('connections.narrowYourSearchToPeople', 'Narrow your search to people studying what and where you care about.')}</p>
         </div>
         <button
           ref={mobileFilterTrigger}
@@ -456,7 +463,7 @@ export default function ConnectionsPage() {
           aria-controls="mobile-people-filters"
         >
           <Icon name="tune" /> Filters
-          {peopleResults && <span className="ml-auto">{peopleResults.total} results</span>}
+          {peopleResults && <span className="ml-auto">{tr('{p0} results', { p0: peopleResults.total })}</span>}
         </button>
         <div
           ref={mobileFilterPanel}
@@ -468,12 +475,12 @@ export default function ConnectionsPage() {
           )}
           role={mobileFiltersOpen ? 'dialog' : undefined}
           aria-modal={mobileFiltersOpen ? 'true' : undefined}
-          aria-label={mobileFiltersOpen ? 'Find students filters' : undefined}
+          aria-label={mobileFiltersOpen ? tr('Find students filters') : undefined}
         >
           {mobileFiltersOpen && (
             <div className="mb-5 flex items-center justify-between border-b border-outline-variant/50 pb-3 md:hidden">
-              <h3 className="font-headline text-xl font-semibold text-primary">Find students</h3>
-              <button type="button" onClick={() => setMobileFiltersOpen(false)} aria-label="Close filters" className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low">
+              <h3 className="font-headline text-xl font-semibold text-primary">{t('connections.findStudents', 'Find students')}</h3>
+              <button type="button" onClick={() => setMobileFiltersOpen(false)} aria-label={tr('Close filters')} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low">
                 <Icon name="close" />
               </button>
             </div>
@@ -492,14 +499,14 @@ export default function ConnectionsPage() {
               />
             ))}
             <div className="min-w-0">
-              <label htmlFor="graduation-year-filter" className="mb-1.5 block text-sm font-semibold text-primary">Graduation year</label>
+              <label htmlFor="graduation-year-filter" className="mb-1.5 block text-sm font-semibold text-primary">{t('connections.graduationYear', 'Graduation year')}</label>
               <select
                 id="graduation-year-filter"
                 value={graduationYears[0] ?? ''}
                 onChange={(event) => updateParams({ graduationYears: event.target.value ? [event.target.value] : [] })}
                 className="input min-h-11"
               >
-                <option value="">Any graduation year</option>
+                <option value="">{t('connections.anyGraduationYear', 'Any graduation year')}</option>
                 {Array.from({ length: 14 }, (_, index) => String(new Date().getFullYear() - 6 + index)).map((year) => (
                   <option key={year} value={year}>{year}</option>
                 ))}
@@ -508,7 +515,7 @@ export default function ConnectionsPage() {
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             <label className="block text-sm font-semibold text-primary">
-              Search people
+              {tr('Search people')}
               <span className="relative mt-1.5 block">
                 <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 !text-[18px] text-on-surface-variant" />
                 <input
@@ -520,13 +527,13 @@ export default function ConnectionsPage() {
                     setPeopleQuery(value);
                     updateParams({ q: value }, true);
                   }}
-                  placeholder="Name, university, or major"
+                  placeholder={tr('Name, university, or major')}
                   className="input !py-2 pl-9 text-sm"
                 />
               </span>
             </label>
             <label className="block text-sm font-semibold text-primary">
-              Sort
+              {tr('Sort')}
               <select value={sort} onChange={(event) => updateParams({ sort: event.target.value })} className="input mt-1.5 !py-2 text-sm">
                 {sortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </select>
@@ -541,7 +548,7 @@ export default function ConnectionsPage() {
               className="text-sm font-semibold text-secondary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary"
             >
               <Icon name={moreFiltersOpen ? 'expand_less' : 'expand_more'} className="mr-1" />
-              More filters
+              {tr('More filters')}
             </button>
             {moreFiltersOpen && (
               <div id="more-people-filters" className="mt-3 grid gap-3 rounded-xl bg-surface-container-low/60 p-4 sm:grid-cols-2">
@@ -550,10 +557,10 @@ export default function ConnectionsPage() {
                     const value = event.target.value.slice(0, 100);
                     setLocationFilter(value);
                     updateParams({ location: value }, true);
-                  }} className="input mt-1.5" placeholder="Search a location" />
+                  }} className="input mt-1.5" placeholder={tr('Search a location')} />
                 </label>
                 <fieldset>
-                  <legend className="text-sm font-semibold text-primary">Intake year</legend>
+                  <legend className="text-sm font-semibold text-primary">{t('connections.intakeYear', 'Intake year')}</legend>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {Array.from({ length: 14 }, (_, index) => String(new Date().getFullYear() - 6 + index)).map((year) => (
                       <button key={year} type="button" aria-pressed={intakeYears.includes(year)} onClick={() => toggleParamList('intakeYears', intakeYears, year)} className={cx('rounded-full border px-2.5 py-1 text-xs font-medium', intakeYears.includes(year) ? 'border-secondary bg-secondary-fixed text-secondary' : 'border-outline-variant bg-white text-on-surface-variant hover:bg-surface-container-low')}>{year}</button>
@@ -561,7 +568,7 @@ export default function ConnectionsPage() {
                   </div>
                 </fieldset>
                 <fieldset>
-                  <legend className="text-sm font-semibold text-primary">Languages spoken</legend>
+                  <legend className="text-sm font-semibold text-primary">{t('connections.languagesSpoken', 'Languages spoken')}</legend>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {languageOptions.map((language) => (
                       <button key={language} type="button" aria-pressed={languages.includes(language)} onClick={() => toggleParamList('languages', languages, language)} className={cx('rounded-full border px-2.5 py-1 text-xs font-medium', languages.includes(language) ? 'border-secondary bg-secondary-fixed text-secondary' : 'border-outline-variant bg-white text-on-surface-variant hover:bg-surface-container-low')}>{language}</button>
@@ -569,7 +576,7 @@ export default function ConnectionsPage() {
                   </div>
                 </fieldset>
                 <fieldset>
-                  <legend className="text-sm font-semibold text-primary">Degree level</legend>
+                  <legend className="text-sm font-semibold text-primary">{t('connections.degreeLevel', 'Degree level')}</legend>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {degreeLevelOptions.map((option) => (
                       <button
@@ -589,28 +596,28 @@ export default function ConnectionsPage() {
                   </div>
                 </fieldset>
                 <div className="flex flex-col gap-2 text-sm sm:pt-1">
-                  <label className="flex items-center gap-2"><input type="checkbox" checked={extraFilters.openToMessages} onChange={(event) => updateParams({ openToMessages: event.target.checked ? 'true' : null })} className="accent-secondary" />Open to messages</label>
-                  <label className="flex items-center gap-2"><input type="checkbox" checked={extraFilters.openToMentoring} onChange={(event) => updateParams({ openToMentoring: event.target.checked ? 'true' : null })} className="accent-secondary" />Open to mentoring</label>
-                  <label className="flex items-center gap-2"><input type="checkbox" checked={extraFilters.verifiedOnly} onChange={(event) => updateParams({ verified: event.target.checked ? 'true' : null })} className="accent-secondary" />Verified accounts only</label>
+                  <label className="flex items-center gap-2"><input type="checkbox" checked={extraFilters.openToMessages} onChange={(event) => updateParams({ openToMessages: event.target.checked ? 'true' : null })} className="accent-secondary" />{t('connections.openToMessages', 'Open to messages')}</label>
+                  <label className="flex items-center gap-2"><input type="checkbox" checked={extraFilters.openToMentoring} onChange={(event) => updateParams({ openToMentoring: event.target.checked ? 'true' : null })} className="accent-secondary" />{t('connections.openToMentoring', 'Open to mentoring')}</label>
+                  <label className="flex items-center gap-2"><input type="checkbox" checked={extraFilters.verifiedOnly} onChange={(event) => updateParams({ verified: event.target.checked ? 'true' : null })} className="accent-secondary" />{t('connections.verifiedAccountsOnly', 'Verified accounts only')}</label>
                 </div>
               </div>
             )}
           </div>
           {hasPeopleFilters && (
-            <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Selected filters">
+            <div className="mt-4 flex flex-wrap items-center gap-2" aria-label={tr('Selected filters')}>
               {selectedFilterChips.map((chip) => (
                 <button key={`${chip.key}-${chip.id}`} type="button" onClick={() => removeFilter(chip.key, chip.id)} className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-white px-3 py-1.5 text-xs font-medium text-on-surface hover:border-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">
                   {chip.label}<Icon name="close" className="!text-[15px]" />
                 </button>
               ))}
-              <button type="button" onClick={clearAll} className="text-xs font-semibold text-secondary underline">Clear all</button>
+              <button type="button" onClick={clearAll} className="text-xs font-semibold text-secondary underline">{t('connections.clearAll', 'Clear all')}</button>
             </div>
           )}
           <p className="mt-4 text-sm font-semibold text-primary" aria-live="polite" aria-atomic="true">
-            {peopleSearchPending ? 'Updating people…' : `${peopleResults?.total ?? 0} ${peopleResults?.total === 1 ? 'person matches' : 'people match'}`}
+            {peopleSearchPending ? tr('Updating people…') : (peopleResults?.total === 1 ? tr('{p0} person matches', { p0: 1 }) : tr('{p0} people match', { p0: peopleResults?.total ?? 0 }))}
           </p>
           <div className="fixed inset-x-0 bottom-0 z-[71] flex gap-3 border-t border-outline-variant bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden">
-            <button type="button" onClick={clearAll} className="btn-outline flex-1">Clear all</button>
+            <button type="button" onClick={clearAll} className="btn-outline flex-1">{t('connections.clearAll', 'Clear all')}</button>
             <button type="button" onClick={() => setMobileFiltersOpen(false)} className="btn-primary flex-1">Apply ({peopleSearchPending ? '…' : peopleResults?.total ?? 0} results)</button>
           </div>
         </div>
@@ -620,11 +627,11 @@ export default function ConnectionsPage() {
       <section className="card p-5 sm:p-6" aria-labelledby="interests-heading">
         <div className="grid items-center gap-3 text-center sm:grid-cols-3">
           <div className="sm:col-start-2">
-            <h2 id="interests-heading" className="font-semibold text-primary">Your interests</h2>
-            <p className="mt-1 text-sm text-on-surface-variant">Select one or more topics to personalize your list.</p>
+            <h2 id="interests-heading" className="font-semibold text-primary">{t('connections.yourInterests', 'Your interests')}</h2>
+            <p className="mt-1 text-sm text-on-surface-variant">{t('connections.selectOneOrMoreTopics', 'Select one or more topics to personalize your list.')}</p>
           </div>
           <label className="relative sm:col-start-3 sm:row-start-1 sm:justify-self-end">
-            <span className="sr-only">Search interests</span>
+            <span className="sr-only">{t('connections.searchInterests', 'Search interests')}</span>
             <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 !text-[18px] text-on-surface-variant" />
             <input
               type="search"
@@ -633,7 +640,7 @@ export default function ConnectionsPage() {
                 setInterestSearch(event.target.value);
                 setVisibleInterestCount(interestsPerPage);
               }}
-              placeholder="Search interests"
+              placeholder={tr('Search interests')}
               className="input !py-2 pl-9 text-sm sm:w-56"
             />
           </label>
@@ -661,7 +668,7 @@ export default function ConnectionsPage() {
           })}
         </div>
         {!filteredInterests.length && (
-          <p className="mt-4 text-center text-sm text-on-surface-variant">No interests match “{interestSearch}”.</p>
+          <p className="mt-4 text-center text-sm text-on-surface-variant">{tr('No interests match “{p0}”.', { p0: interestSearch })}</p>
         )}
         <div className="mt-4 grid grid-cols-3 items-center">
           <span />
@@ -672,11 +679,11 @@ export default function ConnectionsPage() {
               onClick={() => setVisibleInterestCount((count) => count + interestsPerPage)}
             >
               <Icon name="keyboard_arrow_down" className="align-middle" />
-              Show more interests
+              {tr('Show more interests')}
             </button>
           ) : <span />}
           <button type="button" className="text-right text-sm font-semibold text-secondary hover:underline" onClick={() => updateParams({ interests: [] })}>
-            Clear preferences
+            {tr('Clear preferences')}
           </button>
         </div>
       </section>
@@ -684,7 +691,7 @@ export default function ConnectionsPage() {
       <section aria-labelledby="recommended-connections-heading" className="scroll-mt-24 space-y-6">
         <div>
           <h2 id="recommended-connections-heading" className="font-headline text-xl font-semibold text-primary">
-            Recommended connections
+            {tr('Recommended connections')}
           </h2>
           <p className="mt-1 text-sm text-on-surface-variant">
             {peopleResults?.total ?? 0} people to connect with
@@ -693,13 +700,13 @@ export default function ConnectionsPage() {
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="mt-1 text-sm text-on-surface-variant" aria-live="polite">
-              {peopleSearchPending ? 'Searching people…' : `${peopleResults?.total ?? 0} ${peopleResults?.total === 1 ? 'person' : 'people'} match`}
+              {peopleSearchPending ? tr('Searching people…') : `${peopleResults?.total ?? 0} ${peopleResults?.total === 1 ? 'person' : 'people'} match`}
             </p>
           </div>
         </div>
         {peopleError && <p role="alert" className="mb-3 rounded-lg bg-error-container px-4 py-3 text-sm text-on-error-container">{peopleError}</p>}
         {peopleSearchPending ? (
-          <div className="space-y-3" aria-label="Loading people" role="status">
+          <div className="space-y-3" aria-label={tr('Loading people')} role="status">
             {[0, 1, 2, 3].map((item) => <div key={item} className="card flex animate-pulse gap-4 p-5 sm:p-6"><div className="h-14 w-14 shrink-0 rounded-xl bg-surface-container" /><div className="flex-1 space-y-3"><div className="h-4 w-2/3 rounded bg-surface-container" /><div className="h-3 w-1/2 rounded bg-surface-container" /><div className="h-8 w-3/4 rounded bg-surface-container" /></div></div>)}
           </div>
         ) : peopleResults?.items.length ? (
@@ -707,16 +714,15 @@ export default function ConnectionsPage() {
             <div className="space-y-3">
               {peopleResults.items.map((person) => {
                 const role = person.role === 'student' ? 'scholar' : person.role;
-                const mentorProfile = mentorProfilesById.get(person.id);
-                const sampleProfile = sampleStudentAccountsById.get(person.id)?.person;
-                const profilePath = mentorProfile ? `/mentors/${person.id}` : `/people/${person.id}`;
+                const mentorProfile = mentorsByUserId.get(person.id);
+                const profilePath = mentorProfile ? `/mentors/${mentorProfile.id}` : `/people/${person.id}`;
                 const viewerUniversityId = user?.role === 'prospective'
                   ? user.dreamUniversityId ?? (user.university ? universityOptionId(user.university) || peopleOptionId(user.university) : '')
                   : user?.universityId ?? (user?.university ? universityOptionId(user.university) || peopleOptionId(user.university) : '');
                 const sameUniversity = Boolean(viewerUniversityId && viewerUniversityId === person.universityId);
                 const sameMajor = Boolean(user && (user.majorId ?? (user.major ? peopleOptionId(user.major) : '')) === person.majorId);
-                const subtitle = sampleProfile?.subtitle ?? [person.major, person.universityShortName].filter(Boolean).join(' · ');
-                const profileInterests = mentorProfile?.mentor.tags ?? sampleProfile?.interests ?? person.sharedInterests;
+                const subtitle = [person.major, person.universityShortName].filter(Boolean).join(' · ');
+                const profileInterests = mentorProfile?.tags ?? person.interests ?? person.sharedInterests;
                 const highlightedInterests = profileInterests.filter((interest) => preferences.includes(interest));
                 return (
                   <article key={person.id} className="card p-5 sm:p-6">
@@ -735,7 +741,7 @@ export default function ConnectionsPage() {
                               {person.name}
                             </Link>
                           </h3>
-                          <Tag tone={person.verified ? 'green' : 'neutral'}>{role === 'mentor' ? 'Mentor' : connectionRoles[role].label}</Tag>
+                          <Tag tone={person.verified ? 'green' : 'neutral'}>{role === 'mentor' ? tr('Mentor') : connectionRoles[role].label}</Tag>
                         </div>
                         {person.university && (
                           <p className="mt-1 text-sm text-on-surface-variant" title={person.university}>
@@ -746,31 +752,30 @@ export default function ConnectionsPage() {
                         )}
                         {person.major && <p className="text-sm text-on-surface-variant"><Icon name="school" className="mr-1 !text-[16px]" />{person.major}</p>}
                         <p className="text-sm text-on-surface-variant"><Icon name={person.role === 'faculty' ? 'work' : 'calendar_month'} className="mr-1 !text-[16px]" />{getPersonStudyLabel(person)}</p>
-                        {sampleProfile?.education && <p className="text-sm text-on-surface-variant">{sampleProfile.education}</p>}
-                        {sampleProfile?.location && <p className="text-sm text-on-surface-variant"><Icon name="location_on" className="mr-1 !text-[16px]" />{sampleProfile.location}</p>}
-                        {sampleProfile?.about && <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">{sampleProfile.about}</p>}
-                        {mentorProfile && <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">{mentorProfile.mentor.quote}</p>}
+                        {person.location && <p className="text-sm text-on-surface-variant"><Icon name="location_on" className="mr-1 !text-[16px]" />{person.location}</p>}
+                        {person.biography && <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">{person.biography}</p>}
+                        {mentorProfile && <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">{mentorProfile.quote}</p>}
                         {(sameUniversity || sameMajor || profileInterests.length > 0) && (
                           <div className="mt-3 flex flex-wrap gap-1.5">
-                            {sameUniversity && <Tag tone="blue">Same university</Tag>}
-                            {sameMajor && <Tag tone="blue">Same major</Tag>}
+                            {sameUniversity && <Tag tone="blue">{t('connections.sameUniversity', 'Same university')}</Tag>}
+                            {sameMajor && <Tag tone="blue">{t('connections.sameMajor', 'Same major')}</Tag>}
                             {profileInterests.map((interest) => <Tag key={interest} tone={highlightedInterests.includes(interest) ? 'blue' : 'neutral'}>{interest}</Tag>)}
                           </div>
                         )}
-                        {mentorProfile && <p className="mt-3 flex items-center gap-1 text-xs text-on-surface-variant"><Icon name="star" fill className="!text-[15px] text-gold" />{mentorProfile.mentor.rating.toFixed(1)} · {mentorProfile.mentor.reviews} reviews · Usually responds {mentorProfile.mentor.responseTime}</p>}
+                        {mentorProfile && <p className="mt-3 flex items-center gap-1 text-xs text-on-surface-variant"><Icon name="star" fill className="!text-[15px] text-gold" />{tr('{p0} · {p1} reviews · Usually responds {p2}', { p0: mentorProfile.rating.toFixed(1), p1: mentorProfile.reviews, p2: mentorProfile.responseTime })}</p>}
                       </div>
                       <div className="flex shrink-0 gap-2 sm:flex-col">
                         <button
                           type="button"
-                          disabled={requested.includes(person.id)}
+                          disabled={requested.includes(person.id) || person.connectionStatus === 'pending-sent' || person.connectionStatus === 'connected'}
                           onClick={() => requestConnection(person.id, person.name)}
                           className={requested.includes(person.id) ? 'btn-outline !text-on-surface-variant' : 'btn-primary'}
                         >
                           <Icon name={requested.includes(person.id) ? 'check' : 'person_add'} />
-                          {requested.includes(person.id) ? 'Request sent' : 'Connect'}
+                          {requested.includes(person.id) ? tr('Request sent') : tr('Connect')}
                         </button>
-                        {mentorProfile ? (
-                          <Link to={`/colleges/${mentorProfile.college.id}`} className="btn-ghost justify-center">View college</Link>
+                        {mentorProfile?.collegeId ? (
+                          <Link to={`/colleges/${mentorProfile.collegeId}`} className="btn-ghost justify-center">{t('connections.viewCollege', 'View college')}</Link>
                         ) : (
                           <button
                             type="button"
@@ -790,7 +795,7 @@ export default function ConnectionsPage() {
             {peopleResults.nextCursor && (
               <div className="mt-4 text-center">
                 <button type="button" disabled={peopleLoadingMore} onClick={() => void loadMorePeople()} className="btn-outline">
-                  {peopleLoadingMore ? 'Loading…' : 'Load more people'}
+                  {peopleLoadingMore ? tr('Loading…') : tr('Load more people')}
                 </button>
               </div>
             )}
@@ -798,8 +803,8 @@ export default function ConnectionsPage() {
         ) : !peopleError ? (
           <div className="card p-8 text-center">
             <Icon name="person_search" className="text-secondary" />
-            <p className="mt-2 font-semibold text-primary">No matches for those filters yet</p>
-            <p className="mt-1 text-sm text-on-surface-variant">Try selecting different roles or topics, or clear your preferences to browse everyone.</p>
+            <p className="mt-2 font-semibold text-primary">{t('connections.noMatchesForThoseFilters', 'No matches for those filters yet')}</p>
+            <p className="mt-1 text-sm text-on-surface-variant">{t('connections.trySelectingDifferentRolesOr', 'Try selecting different roles or topics, or clear your preferences to browse everyone.')}</p>
           </div>
         ) : null}
       </section>

@@ -1,3 +1,4 @@
+import { useT, tr } from '../i18n';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -10,10 +11,10 @@ import SubscriptionPage from './SubscriptionPage';
 import { useApp } from '../store';
 
 const purposes = [
-  { label: 'Discover universities and events', icon: 'explore' },
-  { label: 'Connect with mentors and students', icon: 'groups' },
-  { label: 'Share my interests and life updates', icon: 'dynamic_feed' },
-  { label: 'Other', icon: 'more_horiz' },
+  { get label() { return tr('Discover universities and events'); }, icon: 'explore' },
+  { get label() { return tr('Connect with mentors and students'); }, icon: 'groups' },
+  { get label() { return tr('Share my interests and life updates'); }, icon: 'dynamic_feed' },
+  { get label() { return tr('Other'); }, icon: 'more_horiz' },
 ];
 
 function readImage(file: File) {
@@ -26,6 +27,7 @@ function readImage(file: File) {
 }
 
 export default function OnboardingPage() {
+  const t = useT();
   const navigate = useNavigate();
   const user = useApp((state) => state.user);
   const setAuthenticatedUser = useApp((state) => state.setAuthenticatedUser);
@@ -126,11 +128,11 @@ export default function OnboardingPage() {
 
   return <div className="min-h-screen bg-surface px-4 py-5 sm:px-8 lg:px-12">
     <header className="mx-auto flex max-w-5xl items-center justify-between">
-      <Link to="/" aria-label="Academix home"><BrandMark /></Link>
-      <span className="text-sm font-medium text-on-surface-variant">Set up your profile</span>
+      <Link to="/" aria-label={tr('Academix home')}><BrandMark /></Link>
+      <span className="text-sm font-medium text-on-surface-variant">{t('onboarding.setUpYourProfile', 'Set up your profile')}</span>
     </header>
     <main className="mx-auto mt-7 max-w-5xl">
-      <nav aria-label="Onboarding progress" className="mb-7">
+      <nav aria-label={tr('Onboarding progress')} className="mb-7">
         <ol className="grid grid-cols-4 gap-2">
           {['Create your profile', 'Interests', 'Your purpose', 'Choose your plan'].map((label, index) => {
             const number = index + 1;
@@ -149,37 +151,37 @@ export default function OnboardingPage() {
       <section className="card mx-auto max-w-4xl p-5 sm:p-8 lg:p-10">
         {step === 1 && <>
           <div className="mb-7">
-            <p className="eyebrow text-secondary">Step 1 of 3</p>
-            <h1 className="mt-2 font-headline text-3xl font-semibold text-primary">Create your profile</h1>
-            <p className="mt-2 text-sm text-on-surface-variant">Introduce yourself to the Academix community.</p>
+            <p className="eyebrow text-secondary">{t('onboarding.step1Of3', 'Step 1 of 3')}</p>
+            <h1 className="mt-2 font-headline text-3xl font-semibold text-primary">{t('onboarding.createYourProfile', 'Create your profile')}</h1>
+            <p className="mt-2 text-sm text-on-surface-variant">{t('onboarding.introduceYourselfToTheAcademix', 'Introduce yourself to the Academix community.')}</p>
           </div>
           <div className="grid gap-8 md:grid-cols-2">
             <div className="flex flex-col items-center justify-center rounded-2xl bg-surface-container-low/60 p-6 text-center">
-              <h2 className="text-sm font-semibold text-primary">Profile picture</h2>
-              <p className="mt-1 text-xs text-on-surface-variant">Add a photo so people can recognize you.</p>
-              {photo ? <img src={photo} alt="Profile preview" className="mt-5 h-36 w-36 rounded-full border-4 border-white object-cover shadow-float" /> : <div className="mt-5 flex h-36 w-36 items-center justify-center rounded-full bg-surface-container-high text-secondary">
+              <h2 className="text-sm font-semibold text-primary">{t('onboarding.profilePicture', 'Profile picture')}</h2>
+              <p className="mt-1 text-xs text-on-surface-variant">{t('onboarding.addAPhotoSoPeople', 'Add a photo so people can recognize you.')}</p>
+              {photo ? <img src={photo} alt={tr('Profile preview')} className="mt-5 h-36 w-36 rounded-full border-4 border-white object-cover shadow-float" /> : <div className="mt-5 flex h-36 w-36 items-center justify-center rounded-full bg-surface-container-high text-secondary">
                 <Icon name="person" className="!text-6xl" />
               </div>}
-              <input ref={photoInput} type="file" accept="image/*" onChange={selectPhoto} className="sr-only" aria-label="Choose profile picture" />
+              <input ref={photoInput} type="file" accept="image/*" onChange={selectPhoto} className="sr-only" aria-label={tr('Choose profile picture')} />
               <div className="mt-5 flex flex-wrap justify-center gap-2">
-                <button type="button" onClick={() => photoInput.current?.click()} className="btn-outline">{photo ? 'Change photo' : 'Choose photo'}</button>
-                {photo && <button type="button" onClick={() => { setPhoto(''); setPhotoError(''); if (photoInput.current) photoInput.current.value = ''; }} className="btn-ghost">Remove</button>}
+                <button type="button" onClick={() => photoInput.current?.click()} className="btn-outline">{photo ? tr('Change photo') : tr('Choose photo')}</button>
+                {photo && <button type="button" onClick={() => { setPhoto(''); setPhotoError(''); if (photoInput.current) photoInput.current.value = ''; }} className="btn-ghost">{t('onboarding.remove', 'Remove')}</button>}
               </div>
               {photoError && <p role="alert" className="mt-3 text-xs font-medium text-error">{photoError}</p>}
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-primary">Biography <span className="font-normal text-on-surface-variant">(optional)</span></h2>
-              <p className="mt-1 text-xs text-on-surface-variant">Tell others a little about yourself.</p>
+              <h2 className="text-sm font-semibold text-primary">{t('onboarding.biography', 'Biography')} <span className="font-normal text-on-surface-variant">{t('onboarding.optional', '(optional)')}</span></h2>
+              <p className="mt-1 text-xs text-on-surface-variant">{t('onboarding.tellOthersALittleAbout', 'Tell others a little about yourself.')}</p>
               <div className="mt-4 overflow-hidden rounded-xl border border-outline-variant/70 bg-white focus-within:border-secondary/50 focus-within:ring-2 focus-within:ring-secondary/20">
-                <div role="toolbar" aria-label="Biography formatting" className="flex gap-1 border-b border-outline-variant/50 p-2">
-                  <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => formatBiography('bold')} aria-label="Bold" aria-pressed={biographyFormats.bold} className={cx('flex h-9 w-9 items-center justify-center rounded-lg font-bold text-primary hover:bg-surface-container-low', biographyFormats.bold && 'bg-secondary-fixed text-secondary')}>B</button>
-                  <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => formatBiography('italic')} aria-label="Italic" aria-pressed={biographyFormats.italic} className={cx('flex h-9 w-9 items-center justify-center rounded-lg font-serif italic text-primary hover:bg-surface-container-low', biographyFormats.italic && 'bg-secondary-fixed text-secondary')}>I</button>
+                <div role="toolbar" aria-label={tr('Biography formatting')} className="flex gap-1 border-b border-outline-variant/50 p-2">
+                  <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => formatBiography('bold')} aria-label={tr('Bold')} aria-pressed={biographyFormats.bold} className={cx('flex h-9 w-9 items-center justify-center rounded-lg font-bold text-primary hover:bg-surface-container-low', biographyFormats.bold && 'bg-secondary-fixed text-secondary')}>B</button>
+                  <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => formatBiography('italic')} aria-label={tr('Italic')} aria-pressed={biographyFormats.italic} className={cx('flex h-9 w-9 items-center justify-center rounded-lg font-serif italic text-primary hover:bg-surface-container-low', biographyFormats.italic && 'bg-secondary-fixed text-secondary')}>I</button>
                 </div>
                 <div
                   ref={editor}
                   contentEditable
                   role="textbox"
-                  aria-label="Biography"
+                  aria-label={tr('Biography')}
                   aria-multiline="true"
                   onInput={updateBiography}
                   dangerouslySetInnerHTML={{ __html: biography }}
@@ -189,29 +191,29 @@ export default function OnboardingPage() {
             </div>
           </div>
           <div className="mt-8 flex flex-col-reverse justify-between gap-3 border-t border-outline-variant/50 pt-5 sm:flex-row">
-            <button type="button" onClick={() => setStep(2)} className="btn-ghost">Skip</button>
-            <button type="button" onClick={() => setStep(2)} className="btn-primary">Continue <Icon name="arrow_forward" /></button>
+            <button type="button" onClick={() => setStep(2)} className="btn-ghost">{t('onboarding.skip', 'Skip')}</button>
+            <button type="button" onClick={() => setStep(2)} className="btn-primary">{t('onboarding.continue', 'Continue')} <Icon name="arrow_forward" /></button>
           </div>
         </>}
 
         {step === 2 && <>
           <div className="mb-7">
-            <p className="eyebrow text-secondary">Step 2 of 3</p>
+            <p className="eyebrow text-secondary">{t('onboarding.step2Of3', 'Step 2 of 3')}</p>
             <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <h1 className="font-headline text-3xl font-semibold text-primary">What are you interested in?</h1>
               <label className="relative w-full sm:w-64 sm:shrink-0">
-                <span className="sr-only">Search interests</span>
+                <span className="sr-only">{t('onboarding.searchInterests', 'Search interests')}</span>
                 <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 !text-[18px] text-on-surface-variant" />
                 <input
                   type="search"
                   value={interestSearch}
                   onChange={(event) => setInterestSearch(event.target.value)}
-                  placeholder="Search interests"
+                  placeholder={tr('Search interests')}
                   className="input !py-2 pl-9 text-sm"
                 />
               </label>
             </div>
-            <p className="mt-2 text-sm text-on-surface-variant">Select at least 2 to help us tailor your experience.</p>
+            <p className="mt-2 text-sm text-on-surface-variant">{t('onboarding.selectAtLeast2To', 'Select at least 2 to help us tailor your experience.')}</p>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {filteredInterests.map((interest) => {
@@ -223,20 +225,20 @@ export default function OnboardingPage() {
             })}
           </div>
           {filteredInterests.length === 0 && (
-            <p className="mt-4 text-center text-sm text-on-surface-variant">No interests match “{interestSearch}”.</p>
+            <p className="mt-4 text-center text-sm text-on-surface-variant">{tr('No interests match “{p0}”.', { p0: interestSearch })}</p>
           )}
-          <p className="mt-4 text-xs text-on-surface-variant" aria-live="polite">{selectedInterests.length} selected</p>
+          <p className="mt-4 text-xs text-on-surface-variant" aria-live="polite">{tr('{p0} selected', { p0: selectedInterests.length })}</p>
           <div className="mt-8 flex flex-col-reverse justify-between gap-3 border-t border-outline-variant/50 pt-5 sm:flex-row">
-            <button type="button" onClick={() => setStep(1)} className="btn-ghost"><Icon name="arrow_back" /> Back</button>
-            <button type="button" disabled={selectedInterests.length < 2} onClick={() => setStep(3)} className="btn-primary">Continue <Icon name="arrow_forward" /></button>
+            <button type="button" onClick={() => setStep(1)} className="btn-ghost"><Icon name="arrow_back" /> {t('onboarding.back', 'Back')}</button>
+            <button type="button" disabled={selectedInterests.length < 2} onClick={() => setStep(3)} className="btn-primary">{t('onboarding.continue', 'Continue')} <Icon name="arrow_forward" /></button>
           </div>
         </>}
 
         {step === 3 && <>
           <div className="mb-7">
-            <p className="eyebrow text-secondary">Step 3 of 4</p>
+            <p className="eyebrow text-secondary">{t('onboarding.step3Of4', 'Step 3 of 4')}</p>
             <h1 className="mt-2 font-headline text-3xl font-semibold text-primary">What is your purpose for using the platform?</h1>
-            <p className="mt-2 text-sm text-on-surface-variant">Choose what brings you to Academix.</p>
+            <p className="mt-2 text-sm text-on-surface-variant">{t('onboarding.chooseWhatBringsYouTo', 'Choose what brings you to Academix.')}</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {purposes.map((option) => {
@@ -249,10 +251,10 @@ export default function OnboardingPage() {
           </div>
           <div className="mt-8 flex flex-col-reverse justify-between gap-3 border-t border-outline-variant/50 pt-5 sm:flex-row">
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
-              <button type="button" disabled={saving} onClick={() => void saveAndContinue()} className="btn-ghost">Skip</button>
-              <button type="button" onClick={() => setStep(2)} className="btn-ghost"><Icon name="arrow_back" /> Back</button>
+              <button type="button" disabled={saving} onClick={() => void saveAndContinue()} className="btn-ghost">{t('onboarding.skip', 'Skip')}</button>
+              <button type="button" onClick={() => setStep(2)} className="btn-ghost"><Icon name="arrow_back" /> {t('onboarding.back', 'Back')}</button>
             </div>
-            <button type="button" disabled={!purpose || saving} onClick={() => void saveAndContinue()} className="btn-primary">{saving ? 'Saving…' : 'Continue'} <Icon name="arrow_forward" /></button>
+            <button type="button" disabled={!purpose || saving} onClick={() => void saveAndContinue()} className="btn-primary">{saving ? tr('Saving…') : tr('Continue')} <Icon name="arrow_forward" /></button>
           </div>
           {saveError && <p role="alert" className="mt-4 text-sm font-medium text-error">{saveError}</p>}
         </>}

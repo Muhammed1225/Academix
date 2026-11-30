@@ -1,3 +1,6 @@
+import { api } from '../api';
+import { tr } from '../i18n';
+
 export const professionGroups = ['Group I', 'Group II', 'Group III', 'Group IV', 'Group V'] as const;
 
 export type ProfessionGroup = (typeof professionGroups)[number];
@@ -29,13 +32,13 @@ export interface ProfessionGroupRule {
 
 const languageSubject: SubjectRule = {
   id: 'language',
-  label: (language) => language === 'ru' ? 'Russian language' : 'Azerbaijani language',
+  label: (language) => tr(language === 'ru' ? 'Russian language' : 'Azerbaijani language'),
   maximum: 100,
   coefficient: 1,
 };
 const fixedSubject = (id: string, label: string, coefficient: 1 | 1.5 = 1): SubjectRule => ({
   id,
-  label: () => label,
+  label: () => tr(label),
   maximum: 100,
   coefficient,
 });
@@ -85,7 +88,7 @@ export const admissionRules = {
       ],
       graduationSubjects: [] as SubjectRule[],
       admissionSubjects: (subgroup?: AdmissionSubgroup, language: ExaminationLanguage = 'az') => [
-        { ...languageSubject, label: () => language === 'ru' ? 'Russian language' : 'Azerbaijani language', coefficient: 1.5 },
+        { ...languageSubject, label: () => tr(language === 'ru' ? 'Russian language' : 'Azerbaijani language'), coefficient: 1.5 },
         fixedSubject('history', 'History', 1.5),
         fixedSubject(subgroup === 'TC' ? 'geography' : 'literature', subgroup === 'TC' ? 'Geography' : 'Literature'),
       ],
@@ -158,11 +161,21 @@ export type AdmissionPredictor = (
   request: AdmissionPredictionRequest,
 ) => Promise<AdmissionPredictionResult | null>;
 
+/** Estimates admission chances from historical scores (POST /api/admissions/predict). */
 export async function predictAdmission(
   request: AdmissionPredictionRequest,
 ): Promise<AdmissionPredictionResult | null> {
-  void request;
-  return null;
+  const result = await api<{ programs: (AdmissionProgramResult & { estimatedProbability?: number })[] }>('/api/admissions/predict', {
+    method: 'POST',
+    body: {
+      ...request,
+      subjectScores: {
+        graduation: request.subjectScores.graduation.map((subject) => ({ ...subject, coefficient: String(subject.coefficient) })),
+        admission: request.subjectScores.admission.map((subject) => ({ ...subject, coefficient: String(subject.coefficient) })),
+      },
+    },
+  });
+  return { programs: result.programs };
 }
 
 export function isAdmissionPredictionRequest(value: unknown): value is AdmissionPredictionRequest {

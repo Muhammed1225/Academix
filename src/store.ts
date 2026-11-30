@@ -1,10 +1,27 @@
 import { create } from 'zustand';
 
-import { people, posts as initialPosts, conversations as initialConversations } from './data/mock';
 import type { GroupMember, Post, Conversation } from './data/types';
 import { displayName } from './data/userIdentity';
 import { canUseProfileFrames } from './data/profileFrames';
-import { createNotification, markConversationNotificationsRead } from './notificationsService';
+import { api, errorMessage } from './api';
+import { useI18n } from './i18n';
+import {
+  addComment as addCommentRequest,
+  createGroupConversation,
+  createPost,
+  directConversationId,
+  fetchConversation,
+  fetchConversations,
+  fetchFeed,
+  markConversationRead,
+  openDirectConversation,
+  sendMessage,
+  toConversation,
+  toggleBookmark as toggleBookmarkRequest,
+  toPost,
+  votePost,
+  type PostInput,
+} from './contentService';
 import type { SocialNetworks } from './components/SocialNetworks';
 
 interface Toast {
@@ -84,6 +101,7 @@ export interface AuthenticatedUser extends OnboardingProfile {
 
 interface AppState {
   posts: Post[];
+  postsLoaded: boolean;
   conversations: Conversation[];
   mentorQuestions: { question: string; mentorId: string; createdAt: string }[];
   savedColleges: string[];
@@ -98,12 +116,16 @@ interface AppState {
   miniChatHidden: boolean;
   messageSoundsEnabled: boolean;
 
+  loadFeed: () => Promise<void>;
+  loadConversations: () => Promise<void>;
+  loadConversation: (conversationId: string) => Promise<void>;
   vote: (postId: string, direction: 1 | -1) => void;
   toggleBookmark: (postId: string) => void;
   addComment: (postId: string, text: string) => void;
-  publish: (input: { title: string; body: string; forum: string; anonymous: boolean; image?: Post['image']; universityId?: string }) => void;
+  publish: (input: { title: string; body: string; forum: string; anonymous: boolean; image?: Post['image']; universityId?: string }
+    & Pick<PostInput, 'replyVisibility' | 'draft' | 'scheduledFor'>) => Promise<boolean>;
   createGroup: (input: { name: string; bio: string; picture?: string; members: GroupMember[] }) => string | null;
-  saveMentorQuestion: (input: { question: string; mentorId: string }) => void;
+  saveMentorQuestion: (input: { question: string; mentorId: string }) => Promise<boolean>;
 
   markRead: (conversationId: string) => void;
   reply: (conversationId: string, text: string) => void;
@@ -118,7 +140,6 @@ interface AppState {
   setMiniChatHidden: (hidden: boolean) => void;
   setMessageSoundsEnabled: (enabled: boolean) => void;
   openMiniChatForPerson: (person: { id: string; name: string; subtitle: string; avatar?: string; profileFrame?: string }) => string;
-  receiveMessage: (conversationId: string, message: Conversation['messages'][number]) => void;
   showToast: (message: string, icon?: string) => void;
 }
 
@@ -128,9 +149,7 @@ const updatePost = (posts: Post[], id: string, change: (p: Post) => Post) =>
 const updateConversation = (conversations: Conversation[], id: string, change: (t: Conversation) => Conversation) =>
   conversations.map((t) => (t.id === id ? change(t) : t));
 
-/** Composer'daki forum adını feed kanal filtresine eşler. */
-const channelForForum = (forum: string) =>
-  forum.includes('Admissions') ? 'admissions' : forum.includes('Research') ? 'research' : 'all';
+const t = (key: string, fallback: string) => useI18n.getState().t(key, fallback);
 
 let toastId = 0;
 
@@ -148,12 +167,21 @@ const playMessageNotification = () => {
   oscillator.stop(context.currentTime + 0.12);
 };
 
-/**
- * Community content is seeded locally; authenticated account data comes from the API.
- */
+const signedOutState = {
+  user: null,
+  conversations: [],
+  savedColleges: [],
+  mentorQuestions: [],
+  miniChatConversationId: null,
+  miniChatMinimized: false,
+  miniChatHidden: false,
+};
+
+/** Feed, inbox and saved items come from the Spring API; changes are shown at once and then synced. */
 export const useApp = create<AppState>((set, get) => ({
-  posts: initialPosts,
-  conversations: initialConversations,
+  posts: [],
+  postsLoaded: false,
+  conversations: [],
   mentorQuestions: [],
   savedColleges: [],
   signedIn: false,
@@ -167,8 +195,58 @@ export const useApp = create<AppState>((set, get) => ({
   miniChatHidden: false,
   messageSoundsEnabled: typeof window !== 'undefined' && window.localStorage.getItem('academix.message-sounds') === 'true',
 
-  // Aynı yöne tekrar basmak oyu geri alır.
-  vote: (postId, direction) =>
+  loadFeed: async () => {
+    try {
+      const page = await fetchFeed({ tab: 'latest' });
+      set({ posts: page.items, postsLoaded: true });
+    } catch (reason) {
+      set({ postsLoaded: true });
+      get().showToast(errorMessage(reason, t('errors.feed', 'Unable to load the feed.')), 'error');
+    }
+  },
+
+  loadConversations: async () => {
+    if (!get().user) return;
+    try {
+      const items = await fetchConversations();
+      const previous = get().conversations;
+      const before = previous.reduce((sum, item) => sum + (item.unread ? 1 : 0), 0);
+      const conversations = items.map((item) => toConversation(item, previous.find((old) => old.id === item.id)));
+      const pending = previous.filter((item) => !items.some((fresh) => fresh.id === item.id) && item.messages.length === 0);
+      set({ conversations: [...pending, ...conversations] });
+      const after = conversations.reduce((sum, item) => sum + (item.unread ? 1 : 0), 0);
+      const state = get();
+      if (after > before && state.messageSoundsEnabled && previous.length && 'AudioContext' in window) {
+        try {
+          playMessageNotification();
+        } catch {
+          // Sound is optional.
+        }
+      }
+    } catch {
+      // Polling failures are retried on the next tick.
+    }
+  },
+
+  loadConversation: async (conversationId) => {
+    try {
+      const detail = await fetchConversation(conversationId);
+      set((s) => ({
+        conversations: s.conversations.some((item) => item.id === conversationId)
+          ? updateConversation(s.conversations, conversationId, (item) => toConversation(detail, item))
+          : [toConversation(detail), ...s.conversations],
+      }));
+    } catch {
+      // A conversation that is still being created on the server is filled in later.
+    }
+  },
+
+  // Voting the same way again removes the vote.
+  vote: (postId, direction) => {
+    if (!get().user) {
+      set({ authOpen: true });
+      return;
+    }
     set((s) => ({
       posts: updatePost(s.posts, postId, (p) => {
         const next = p.myVote === direction ? 0 : direction;
@@ -176,240 +254,195 @@ export const useApp = create<AppState>((set, get) => ({
         const dislikes = p.dislikes + (next === -1 ? 1 : 0) - (p.myVote === -1 ? 1 : 0);
         return { ...p, likes, dislikes, votes: likes - dislikes, myVote: next };
       }),
-    })),
+    }));
+    votePost(postId, direction)
+      .then((post) => set((s) => ({ posts: updatePost(s.posts, postId, (p) => ({ ...post, comments: p.comments })) })))
+      .catch((reason) => get().showToast(errorMessage(reason, t('errors.vote', 'Unable to save your vote.')), 'error'));
+  },
 
-  toggleBookmark: (postId) =>
-    set((s) => ({ posts: updatePost(s.posts, postId, (p) => ({ ...p, bookmarked: !p.bookmarked })) })),
+  toggleBookmark: (postId) => {
+    if (!get().user) {
+      set({ authOpen: true });
+      return;
+    }
+    set((s) => ({ posts: updatePost(s.posts, postId, (p) => ({ ...p, bookmarked: !p.bookmarked })) }));
+    toggleBookmarkRequest(postId)
+      .then((post) => set((s) => ({ posts: updatePost(s.posts, postId, (p) => ({ ...p, bookmarked: post.bookmarked })) })))
+      .catch((reason) => get().showToast(errorMessage(reason, t('errors.bookmark', 'Unable to update saved posts.')), 'error'));
+  },
 
-  addComment: (postId, text) =>
-    set((s) => ({
-      posts: updatePost(s.posts, postId, (p) => ({
-        ...p,
-        comments: [...p.comments, { author: s.user ? {
-          id: s.user.id,
-          name: displayName(s.user.name, s.user.email),
-          subtitle: s.user.university && s.user.major ? `${s.user.major} • ${s.user.university}` : 'Academix community member',
-          verification: s.user.verificationStatus === 'verified' ? 'edu' : s.user.role === 'prospective' ? 'prospective' : 'unverified',
-          ...(s.user.photo ? { avatar: s.user.photo } : {}),
-          ...(canUseProfileFrames(s.user) && s.user.profileFrame ? { profileFrame: s.user.profileFrame } : {}),
-          interests: s.user.interests,
-          about: s.user.biography,
-          education: s.user.university && s.user.major
-            ? `${s.user.university} • ${s.user.major}${s.user.graduationYear ? ` • Class of ${s.user.graduationYear}` : ''}`
-            : undefined,
-        } : people.anonymous, timeAgo: 'Just now', text }],
-        commentCount: p.commentCount + 1,
-      })),
-    })),
+  addComment: (postId, text) => {
+    if (!get().user) {
+      set({ authOpen: true });
+      return;
+    }
+    addCommentRequest(postId, text)
+      .then((comment) => set((s) => ({
+        posts: updatePost(s.posts, postId, (p) => ({ ...p, comments: [...p.comments, comment], commentCount: p.commentCount + 1 })),
+      })))
+      .catch((reason) => get().showToast(errorMessage(reason, t('errors.comment', 'Unable to post your comment.')), 'error'));
+  },
 
-  publish: ({ title, body, forum, anonymous, image, universityId }) =>
-    set((s) => ({
-      posts: [
-        {
-          id: `local-${Date.now()}`,
-          author: anonymous || !s.user ? people.anonymous : {
-            id: s.user.id,
-            name: displayName(s.user.name, s.user.email),
-            subtitle: s.user.university && s.user.major ? `${s.user.major} • ${s.user.university}` : 'Academix community member',
-            verification: s.user.verificationStatus === 'verified' ? 'edu' : s.user.role === 'prospective' ? 'prospective' : 'unverified',
-            ...(s.user.photo ? { avatar: s.user.photo } : {}),
-            ...(canUseProfileFrames(s.user) && s.user.profileFrame ? { profileFrame: s.user.profileFrame } : {}),
-            interests: s.user.interests,
-            about: s.user.biography,
-            education: s.user.university && s.user.major
-              ? `${s.user.university} • ${s.user.major}${s.user.graduationYear ? ` • Class of ${s.user.graduationYear}` : ''}`
-              : undefined,
-          },
-          authorType: anonymous || !s.user
-              ? 'Prospective'
-              : s.user.role === 'faculty'
-                ? 'Faculty Representative'
-                : s.user.role === 'scholar'
-                  ? 'Student Scholar'
-                  : 'Prospective',
-          timeAgo: 'Just now',
-          title,
-          body,
-          ...(image ? { image } : {}),
-          channelId: channelForForum(forum),
-          ...(universityId ? { universityId } : {}),
-          tabs: ['trending', 'latest'],
-          votes: 0,
-          likes: 0,
-          dislikes: 0,
-          myVote: 0,
-          commentCount: 0,
-          comments: [],
-          bookmarked: false,
-        },
-        ...s.posts,
-      ],
-    })),
+  publish: async (input) => {
+    try {
+      const post = await createPost(input);
+      if (post.status === 'published') set((s) => ({ posts: [toPost(post), ...s.posts] }));
+      return true;
+    } catch (reason) {
+      get().showToast(errorMessage(reason, t('errors.publish', 'Unable to publish your post.')), 'error');
+      return false;
+    }
+  },
 
   createGroup: ({ name, bio, picture, members }) => {
     const state = get();
     const selectedMembers = members.filter((member) => member.id !== state.user?.id);
-    const selectedIds = [...new Set(selectedMembers.map((member) => member.id))];
-    if (selectedIds.length < 2) {
-      get().showToast('A group needs at least 2 other members.', 'error');
+    const memberIds = [...new Set(selectedMembers.map((member) => member.id))];
+    if (memberIds.length < 2) {
+      get().showToast(t('inbox.groupNeedsMembers', 'A group needs at least 2 other members.'), 'error');
       return null;
     }
-
     const groupName = name.trim();
     if (!groupName) {
-      get().showToast('Enter a group name.', 'error');
+      get().showToast(t('inbox.groupNeedsName', 'Enter a group name.'), 'error');
       return null;
     }
-
-    const currentUserName = state.user
-      ? displayName(state.user.name, state.user.email)
-      : 'You';
-    const currentUserId = state.user?.id ?? 'current-user';
+    const currentUserName = state.user ? displayName(state.user.name, state.user.email) : 'You';
     const currentUser: GroupMember = {
-      id: currentUserId,
+      id: state.user?.id ?? 'current-user',
       name: currentUserName,
       ...(state.user?.photo ? { avatar: state.user.photo } : {}),
       ...(canUseProfileFrames(state.user) && state.user?.profileFrame ? { profileFrame: state.user.profileFrame } : {}),
-      universityOrRole: [state.user?.university, state.user?.role === 'faculty' ? 'Faculty' : state.user?.role === 'scholar' ? 'Student' : 'Applicant']
-        .filter(Boolean)
-        .join(' · ') || 'Group admin',
+      universityOrRole: state.user?.university ?? 'Group admin',
       isAdmin: true,
       isCurrentUser: true,
     };
-    const groupMembers = [
-      currentUser,
-      ...selectedMembers.map((member) => ({ ...member, isAdmin: false, isCurrentUser: false })),
-    ];
-    const createdAt = new Date().toISOString();
-    const conversationId = `group-${Date.now()}`;
+    const groupMembers = [currentUser, ...selectedMembers.map((member) => ({ ...member, isAdmin: false, isCurrentUser: false }))];
+    const conversationId = `group-${crypto.randomUUID()}`;
     const conversation: Conversation = {
       id: conversationId,
       groupBio: bio.trim(),
       groupPicture: picture,
-      groupCreatedAt: createdAt,
-      groupAdminId: currentUserId,
+      groupCreatedAt: new Date().toISOString(),
+      groupAdminId: currentUser.id,
       groupMembers,
-      groupSharedPosts: [
-        {
-          id: 'p4',
-          title: 'ADA University to Host International Conference on Digital Innovation 2026',
-          author: 'Leyla Hasanli',
-          time: 'Today',
-          href: '/search?q=ADA%20University%20to%20Host%20International%20Conference%20on%20Digital%20Innovation%202026&type=discussions',
-        },
-      ],
-      groupSharedLinks: [
-        { url: 'https://www.ada.edu.az/en', sender: currentUserName, date: createdAt },
-      ],
-      groupSharedDocuments: [
-        {
-          id: 'welcome-note',
-          fileName: 'Group-welcome-note.txt',
-          size: '1 KB',
-          sender: currentUserName,
-          date: createdAt,
-          downloadUrl: `data:text/plain;charset=utf-8,${encodeURIComponent(`Welcome to ${groupName.trim()}!`)}`,
-        },
-      ],
+      groupSharedPosts: [],
+      groupSharedLinks: [],
+      groupSharedDocuments: [],
       category: 'Group',
-      timeAgo: 'Just now',
+      timeAgo: t('time.justNow', 'Just now'),
       title: groupName,
-      preview: 'Group created',
+      preview: t('inbox.groupCreated', 'Group created'),
       from: groupName,
       fromMeta: `${groupMembers.length} members`,
       messages: [],
       unread: false,
     };
-
     set((current) => ({
       conversations: [conversation, ...current.conversations],
       miniChatConversationId: conversationId,
       miniChatMinimized: false,
       miniChatHidden: false,
     }));
+    createGroupConversation({ id: conversationId, name: groupName, bio: bio.trim(), ...(picture ? { picture } : {}), memberIds })
+      .then((created) => set((s) => ({ conversations: updateConversation(s.conversations, conversationId, (item) => toConversation(created, item)) })))
+      .catch((reason) => {
+        set((s) => ({
+          conversations: s.conversations.filter((item) => item.id !== conversationId),
+          miniChatConversationId: s.miniChatConversationId === conversationId ? null : s.miniChatConversationId,
+        }));
+        get().showToast(errorMessage(reason, t('errors.group', 'Unable to create the group.')), 'error');
+      });
     return conversationId;
   },
 
-  saveMentorQuestion: (input) =>
-    set((state) => ({
-      mentorQuestions: [...state.mentorQuestions, { ...input, createdAt: new Date().toISOString() }],
-    })),
+  saveMentorQuestion: async (input) => {
+    try {
+      await api(`/api/mentors/${encodeURIComponent(input.mentorId)}/questions`, { method: 'POST', body: { question: input.question } });
+      set((state) => ({ mentorQuestions: [...state.mentorQuestions, { ...input, createdAt: new Date().toISOString() }] }));
+      return true;
+    } catch (reason) {
+      get().showToast(errorMessage(reason, t('errors.question', 'Unable to send your question.')), 'error');
+      return false;
+    }
+  },
 
-  markRead: (conversationId) =>
-    set((s) => {
-      const conversation = s.conversations.find((item) => item.id === conversationId);
-      if (conversation?.unread && s.user) {
-        void markConversationNotificationsRead(s.user, conversationId).catch(() =>
-          get().showToast('Unable to sync notification status', 'error'),
-        );
-      }
-      return { conversations: updateConversation(s.conversations, conversationId, (t) => ({ ...t, unread: false })) };
-    }),
+  markRead: (conversationId) => {
+    const conversation = get().conversations.find((item) => item.id === conversationId);
+    set((s) => ({ conversations: updateConversation(s.conversations, conversationId, (item) => ({ ...item, unread: false })) }));
+    if (conversation?.unread && get().user) {
+      void markConversationRead(conversationId)
+        .then(() => window.dispatchEvent(new Event('academix:notifications-changed')))
+        .catch(() => get().showToast(t('errors.notificationSync', 'Unable to sync notification status'), 'error'));
+    }
+  },
 
   reply: (conversationId, text) => {
     const state = get();
     const sender = displayName(state.user?.name, state.user?.email);
-    const sentAt = new Date().toISOString();
-    const links = [...text.matchAll(/https?:\/\/[^\s]+/gi)]
-      .map(([url]) => url.replace(/[.,!?;:)\]}]+$/, ''))
-      .filter((url): url is string => {
-        try {
-          const parsed = new URL(url);
-          return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-        } catch {
-          return false;
-        }
-      });
-
     set((s) => ({
-      conversations: updateConversation(s.conversations, conversationId, (t) => ({
-        ...t,
-        messages: [...t.messages, { author: sender, time: 'Just now', text, isMe: true }],
-        ...(t.category === 'Group' && links.length
-          ? {
-            groupSharedLinks: [
-              ...(t.groupSharedLinks ?? []),
-              ...links.map((url) => ({ url, sender, date: sentAt })),
-            ],
-          }
-          : {}),
+      conversations: updateConversation(s.conversations, conversationId, (item) => ({
+        ...item,
+        messages: [...item.messages, { author: sender, time: t('time.justNow', 'Just now'), text, isMe: true }],
+        preview: text,
+        timeAgo: t('time.justNow', 'Just now'),
         suggestedReply: undefined,
       })),
     }));
+    sendMessage(conversationId, text)
+      .then(() => get().loadConversation(conversationId))
+      .catch((reason) => get().showToast(errorMessage(reason, t('errors.message', 'Unable to send your message.')), 'error'));
   },
 
-
-  toggleSavedCollege: (collegeId) =>
+  toggleSavedCollege: (collegeId) => {
+    if (!get().user) {
+      set({ authOpen: true });
+      return;
+    }
     set((s) => ({
       savedColleges: s.savedColleges.includes(collegeId)
         ? s.savedColleges.filter((id) => id !== collegeId)
         : [...s.savedColleges, collegeId],
-    })),
+    }));
+    api<{ id: string; saved: boolean }>(`/api/colleges/${encodeURIComponent(collegeId)}/save`, { method: 'POST' })
+      .then((college) => set((s) => ({
+        savedColleges: college.saved
+          ? [...new Set([...s.savedColleges, collegeId])]
+          : s.savedColleges.filter((id) => id !== collegeId),
+      })))
+      .catch((reason) => get().showToast(errorMessage(reason, t('errors.saveCollege', 'Unable to update saved universities.')), 'error'));
+  },
 
-  setSignedIn: (signedIn) => set((s) => ({
+  setSignedIn: (signedIn) => set({
     signedIn,
     authChecked: true,
-    ...(signedIn ? {} : {
-      user: null,
-      miniChatConversationId: null,
-      miniChatMinimized: false,
-      miniChatHidden: false,
-      ...(s.user ? { posts: initialPosts, conversations: initialConversations, savedColleges: [] } : {}),
-    }),
-  })),
-  setAuthenticatedUser: (user) => set((s) => ({
-    user,
-    signedIn: true,
-    authChecked: true,
-    ...(s.user?.id !== user.id ? { miniChatConversationId: null, miniChatMinimized: false, miniChatHidden: false } : {}),
-    ...(s.user?.id !== user.id ? { posts: initialPosts, conversations: initialConversations, savedColleges: [] } : {}),
-  })),
+    ...(signedIn ? {} : signedOutState),
+  }),
+  setAuthenticatedUser: (user) => {
+    const changed = get().user?.id !== user.id;
+    set({
+      user,
+      signedIn: true,
+      authChecked: true,
+      ...(changed ? { ...signedOutState, user } : {}),
+    });
+    if (changed) {
+      void get().loadConversations();
+      void get().loadFeed();
+      api<{ id: string }[]>('/api/colleges/saved')
+        .then((colleges) => set({ savedColleges: colleges.map((college) => college.id) }))
+        .catch(() => undefined);
+    }
+  },
   setAdvisorOpen: (advisorOpen) => set({ advisorOpen }),
   setAuthOpen: (authOpen) => set({ authOpen }),
-  setMiniChatConversationId: (miniChatConversationId) => set({
-    miniChatConversationId,
-    ...(!miniChatConversationId ? { miniChatMinimized: false, miniChatHidden: false } : { miniChatHidden: false }),
-  }),
+  setMiniChatConversationId: (miniChatConversationId) => {
+    set({
+      miniChatConversationId,
+      ...(!miniChatConversationId ? { miniChatMinimized: false, miniChatHidden: false } : { miniChatHidden: false }),
+    });
+    if (miniChatConversationId) void get().loadConversation(miniChatConversationId);
+  },
   setMiniChatMinimized: (miniChatMinimized) => set({ miniChatMinimized }),
   setMiniChatHidden: (miniChatHidden) => set({ miniChatHidden }),
   setMessageSoundsEnabled: (messageSoundsEnabled) => {
@@ -418,86 +451,42 @@ export const useApp = create<AppState>((set, get) => ({
   },
   openMiniChatForPerson: (person) => {
     const state = get();
-    const existing = state.conversations.find((conversation) =>
-        conversation.contactId === person.id ||
-        (conversation.category === 'Direct message' &&
-          (conversation.from === person.name ||
-            conversation.messages.some((message) => message.author === person.name && !message.isMe))),
-      );
-    const conversationId = existing?.id ?? `direct-${person.id}`;
-    set((current) => {
-      const conversations = existing ? current.conversations : [
-        {
+    if (!state.user) {
+      set({ authOpen: true });
+      return '';
+    }
+    const conversationId = directConversationId(state.user.id, person.id);
+    if (!state.conversations.some((conversation) => conversation.id === conversationId)) {
+      set((current) => ({
+        conversations: [{
           id: conversationId,
           contactId: person.id,
           ...(person.avatar ? { contactAvatar: person.avatar } : {}),
           ...(person.profileFrame ? { contactProfileFrame: person.profileFrame } : {}),
           category: 'Direct message',
-          timeAgo: 'Just now',
-          title: `Conversation with ${person.name}`,
+          timeAgo: t('time.justNow', 'Just now'),
+          title: person.name,
           preview: '',
           from: person.name,
           fromMeta: person.subtitle,
           messages: [],
           unread: false,
-        },
-        ...state.conversations,
-      ];
-      return {
-        conversations,
-        miniChatConversationId: conversationId,
-        miniChatMinimized: false,
-        miniChatHidden: false,
-      };
-    });
-    return conversationId;
-  },
-  receiveMessage: (conversationId, message) => {
-    const state = get();
-    if (!state.conversations.some((item) => item.id === conversationId)) {
-      state.showToast('Unable to open this conversation', 'error');
-      return;
-    }
-    const shouldNotify = !message.isMe && state.messageSoundsEnabled &&
-      (state.miniChatConversationId !== conversationId || state.miniChatMinimized || state.miniChatHidden ||
-        (typeof document !== 'undefined' &&
-          (document.visibilityState !== 'visible' || !document.hasFocus())));
-    set((current) => ({
-        conversations: updateConversation(current.conversations, conversationId, (item) => ({
-          ...item,
-          messages: [...item.messages, message],
-          preview: message.text,
-          unread: !message.isMe,
-          timeAgo: 'Just now',
-        })),
-        ...(!message.isMe
-          ? {
-            miniChatConversationId: conversationId,
-            miniChatMinimized: current.miniChatConversationId !== conversationId || current.miniChatMinimized || current.miniChatHidden,
-            miniChatHidden: false,
-          }
-          : {}),
+        }, ...current.conversations],
       }));
-    if (!message.isMe && state.user) {
-      const conversation = state.conversations.find((item) => item.id === conversationId);
-      const id = `message-${conversationId}-${Date.now()}-${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}`;
-      void createNotification(state.user, {
-        id,
-        type: 'message',
-        senderName: displayName(message.author),
-        ...(conversation?.contactAvatar ? { senderAvatar: conversation.contactAvatar } : {}),
-        text: 'sent you a message',
-        href: `/inbox/${conversationId}`,
-        conversationId,
-      }).catch(() => get().showToast('Unable to save the new notification', 'error'));
     }
-    if (shouldNotify && typeof window !== 'undefined' && 'AudioContext' in window) {
-      try {
-        playMessageNotification();
-      } catch {
-        get().showToast('Unable to play the message notification sound', 'error');
-      }
-    }
+    set({ miniChatConversationId: conversationId, miniChatMinimized: false, miniChatHidden: false });
+    openDirectConversation(person.id)
+      .then((conversation) => set((s) => ({
+        conversations: updateConversation(s.conversations, conversationId, (item) => toConversation(conversation, item)),
+      })))
+      .catch((reason) => {
+        set((s) => ({
+          conversations: s.conversations.filter((item) => item.id !== conversationId || item.messages.length > 0),
+          miniChatConversationId: s.miniChatConversationId === conversationId ? null : s.miniChatConversationId,
+        }));
+        get().showToast(errorMessage(reason, t('errors.directMessage', 'Unable to open this conversation.')), 'error');
+      });
+    return conversationId;
   },
 
   showToast: (message, icon = 'check_circle') => {

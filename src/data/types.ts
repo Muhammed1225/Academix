@@ -52,6 +52,8 @@ export interface Post {
   comments: Comment[];
   bookmarked: boolean;
   tabs: FeedTab[];
+  /** Set by the API when the author has a mentor profile. */
+  authorIsMentor?: boolean;
   /** Doğrulanmamış iddialar için topluluk denetim notu. */
 }
 
@@ -74,6 +76,8 @@ export interface Event {
   description: string;
   host: string;
   attending?: number;
+  /** True when the signed-in member has already applied. */
+  applied?: boolean;
 }
 
 export interface Stat {
@@ -87,6 +91,10 @@ export interface Stat {
 export type ConnectionRole = 'prospective' | 'scholar' | 'faculty';
 
 export interface OfferedCourse {
+  id?: number;
+  /** Whether the signed-in user applied, and for which slot. */
+  enrolled?: boolean;
+  mySlot?: string;
   title: string;
   description: string;
   availableSlots: string[];

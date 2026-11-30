@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useState } from 'react';
 
 import type { Discussion, Mentor } from '../data/types';
@@ -37,7 +38,7 @@ export function MentorCard({ mentor }: { mentor: Mentor }) {
           Request 15-min Chat <Icon name="arrow_forward" className="!text-[16px]" />
         </button>
       </div>
-      <BookingModal mentorName={mentor.name} open={booking} onClose={() => setBooking(false)} />
+      <BookingModal mentorId={mentor.id} mentorName={mentor.name} open={booking} onClose={() => setBooking(false)} />
     </div>
   );
 }
@@ -50,7 +51,7 @@ export function DiscussionCard({ discussion: d }: { discussion: Discussion }) {
       <div className="flex h-fit w-14 shrink-0 flex-col items-center gap-1">
         <button
           type="button"
-          aria-label="Like discussion"
+          aria-label={tr('Like discussion')}
           aria-pressed={vote === 1}
           onClick={() => setVote((current) => current === 1 ? 0 : 1)}
           className={cx(
@@ -64,7 +65,7 @@ export function DiscussionCard({ discussion: d }: { discussion: Discussion }) {
         </button>
         <button
           type="button"
-          aria-label="Dislike discussion"
+          aria-label={tr('Dislike discussion')}
           aria-pressed={vote === -1}
           onClick={() => setVote((current) => current === -1 ? 0 : -1)}
           className={cx(
@@ -95,14 +96,14 @@ export function DiscussionCard({ discussion: d }: { discussion: Discussion }) {
           </div>
           <p className={cx('mt-2 text-sm leading-relaxed text-on-surface', !expanded && 'line-clamp-3')}>{d.answer}</p>
           <button type="button" onClick={() => setExpanded((v) => !v)} className="mt-1 text-xs font-semibold text-secondary">
-            {expanded ? 'Show less' : 'Read full answer'}
+            {expanded ? tr('Show less') : tr('Read full answer')}
           </button>
         </div>
         <div className="mt-2 flex items-center justify-between text-xs text-on-surface-variant">
           <span className="flex items-center gap-1">
-            <Icon name="mode_comment" className="!text-[15px]" /> {d.answers} answers
+            <Icon name="mode_comment" className="!text-[15px]" /> {tr('{p0} answers', { p0: d.answers })}
           </span>
-          <span className="font-semibold text-on-tertiary-container">{d.accuracy}% felt this answer was accurate</span>
+          <span className="font-semibold text-on-tertiary-container">{tr('{p0}% felt this answer was accurate', { p0: d.accuracy })}</span>
         </div>
       </div>
     </div>

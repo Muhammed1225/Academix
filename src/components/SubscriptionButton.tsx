@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -19,42 +20,42 @@ interface ButtonConfig {
 
 const profileButtonConfig: Record<ButtonState, ButtonConfig> = {
   free: {
-    label: 'Get Pro / Premium subscription',
+    get label() { return tr('Get Pro / Premium subscription'); },
     mobileLabel: 'Upgrade plan',
     icon: 'auto_awesome',
     to: '/subscription?source=profile',
     style: 'gold',
   },
   starter: {
-    label: 'Get Pro / Premium subscription',
+    get label() { return tr('Get Pro / Premium subscription'); },
     mobileLabel: 'Upgrade plan',
     icon: 'auto_awesome',
     to: '/subscription?source=profile',
     style: 'gold',
   },
   plus: {
-    label: 'Get premium subscription',
+    get label() { return tr('Get premium subscription'); },
     mobileLabel: 'Go premium',
     icon: 'workspace_premium',
     to: '/subscription?source=profile',
     style: 'gold',
   },
   pro: {
-    label: 'Manage subscription',
+    get label() { return tr('Manage subscription'); },
     mobileLabel: 'Manage plan',
     icon: 'workspace_premium',
     to: '/subscription#billing',
     style: 'gold',
   },
   past_due: {
-    label: 'Fix payment',
+    get label() { return tr('Fix payment'); },
     mobileLabel: 'Fix payment',
     icon: 'warning',
     to: '/subscription#billing',
     style: 'warning',
   },
   resume: {
-    label: 'Resume subscription',
+    get label() { return tr('Resume subscription'); },
     mobileLabel: 'Resume plan',
     icon: 'workspace_premium',
     to: '/subscription#billing',
@@ -78,7 +79,7 @@ export function SubscriptionPlanBadge({ planId }: { planId: string }) {
   }
   if (planId === 'starter' || planId === 'plus') {
     return <span className="inline-flex items-center rounded-full bg-surface-container-low px-2 py-1 text-[11px] font-semibold text-on-surface-variant">
-      {planId === 'starter' ? 'Starter' : 'Pro'}
+      {planId === 'starter' ? tr('Starter') : tr('Pro')}
     </span>;
   }
   return null;
@@ -96,13 +97,13 @@ export default function SubscriptionButton({ user }: { user: AuthenticatedUser }
   }, [details, error, loadForUser, loading, user.id, userId]);
 
   if (loading || userId !== user.id) {
-    return <div className="h-10 w-full animate-pulse rounded-lg bg-surface-container-high lg:w-56" role="status" aria-label="Loading subscription" />;
+    return <div className="h-10 w-full animate-pulse rounded-lg bg-surface-container-high lg:w-56" role="status" aria-label={tr('Loading subscription')} />;
   }
 
   const currentPlan = details?.planId ?? 'free';
   const state = details ? getButtonState(details.planId, details.status, details.cancelAtPeriodEnd, details.currentPeriodEnd) : 'free';
   const config = details ? profileButtonConfig[state] : {
-    label: 'Subscription',
+    get label() { return tr('Subscription'); },
     mobileLabel: 'Subscription',
     icon: 'payments',
     to: '/subscription#billing',

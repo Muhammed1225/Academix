@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useState, type FormEvent } from 'react';
 
 import { authenticate } from '../authService';
@@ -10,9 +11,9 @@ type IdentityDocumentType = 'student_card' | 'work_card';
 type VerificationMethod = 'identity_document' | 'edu_email';
 
 const roles: { id: Role; label: string; icon: string }[] = [
-  { id: 'scholar', label: 'Student / Scholar', icon: 'school' },
-  { id: 'prospective', label: 'Prospective', icon: 'person_search' },
-  { id: 'faculty', label: 'Faculty / Rep', icon: 'account_balance' },
+  { id: 'scholar', get label() { return tr('Student / Scholar'); }, icon: 'school' },
+  { id: 'prospective', get label() { return tr('Prospective'); }, icon: 'person_search' },
+  { id: 'faculty', get label() { return tr('Faculty / Rep'); }, icon: 'account_balance' },
 ];
 
 const readFileAsBase64 = (file: File) =>
@@ -48,11 +49,11 @@ export default function AuthModal() {
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<AuthErrors>({});
   const passwordRequirements = [
-    { label: 'At least 12 characters', met: password.length >= 12 },
-    { label: 'At least one letter', met: /[A-Za-z]/.test(password) },
-    { label: 'At least one number', met: /\d/.test(password) },
-    { label: 'At least one uppercase letter', met: /[A-Z]/.test(password) },
-    { label: 'At least one special character', met: /[^A-Za-z0-9\s]/.test(password) },
+    { get label() { return tr('At least 12 characters'); }, met: password.length >= 12 },
+    { get label() { return tr('At least one letter'); }, met: /[A-Za-z]/.test(password) },
+    { get label() { return tr('At least one number'); }, met: /\d/.test(password) },
+    { get label() { return tr('At least one uppercase letter'); }, met: /[A-Z]/.test(password) },
+    { get label() { return tr('At least one special character'); }, met: /[^A-Za-z0-9\s]/.test(password) },
   ];
 
   const close = () => setOpen(false);
@@ -75,8 +76,8 @@ export default function AuthModal() {
     }
     if (mode === 'register' && requestGoldVerification && verificationMethod === 'identity_document' && !identityDocument) {
       next.identityDocument = role === 'faculty'
-        ? 'Upload a faculty or work ID to request Gold verification.'
-        : 'Upload a student or work card to request Gold verification.';
+        ? tr('Upload a faculty or work ID to request Gold verification.')
+        : tr('Upload a student or work card to request Gold verification.');
     }
     if (
       mode === 'register' &&
@@ -130,10 +131,10 @@ export default function AuthModal() {
       close();
       showToast(
         mode === 'login'
-          ? 'Signed in successfully'
+          ? tr('Signed in successfully')
           : result.verificationStatus === 'pending'
-            ? 'Account created — identity review pending; you are unverified until approved'
-            : 'Account created — welcome to the network; your account is unverified',
+            ? tr('Account created — identity review pending; you are unverified until approved')
+            : tr('Account created — welcome to the network; your account is unverified'),
       );
     } catch {
       setErrors({ form: 'Unable to reach the authentication service. Please try again.' });
@@ -143,22 +144,22 @@ export default function AuthModal() {
   };
 
   return (
-    <Modal open={open} onClose={close} label={mode === 'login' ? 'Sign in' : 'Join the network'}>
+    <Modal open={open} onClose={close} label={mode === 'login' ? tr('Sign in') : tr('Join the network')}>
       <form onSubmit={submit} className="p-6 sm:p-8" noValidate>
         <div className="flex items-start justify-between">
           <BrandMark size="text-xl" />
-          <button type="button" onClick={close} className="rounded-full p-1.5 hover:bg-surface-container-low" aria-label="Close">
+          <button type="button" onClick={close} className="rounded-full p-1.5 hover:bg-surface-container-low" aria-label={tr('Close')}>
             <Icon name="close" />
           </button>
         </div>
-        <p className="eyebrow mt-6 !text-secondary">Identity Verification</p>
+        <p className="eyebrow mt-6 !text-secondary">{tr('Identity Verification')}</p>
         <h2 className="mt-1 font-headline text-2xl font-semibold text-primary">
-          {mode === 'login' ? 'Sign in to Academix' : 'Join the Academic Network'}
+          {mode === 'login' ? tr('Sign in to Academix') : tr('Join the Academic Network')}
         </h2>
         <p className="mt-1 text-sm text-on-surface-variant">
           {mode === 'login'
-            ? 'Use your account email and password to continue.'
-            : 'Use any email to join. Verification is optional and requires an institutional .edu address or an appropriate ID.'}
+            ? tr('Use your account email and password to continue.')
+            : tr('Use any email to join. Verification is optional and requires an institutional .edu address or an appropriate ID.')}
         </p>
 
         {mode === 'register' && (
@@ -185,7 +186,7 @@ export default function AuthModal() {
               ))}
             </div>
             <label className="mt-5 block text-sm font-semibold">
-              Full Legal Name
+              {tr('Full Legal Name')}
               <input value={name} onChange={(e) => setName(e.target.value)} className="input mt-1.5" autoComplete="name" />
               {errors.name && <span className="mt-1 block text-xs font-medium text-error">{errors.name}</span>}
             </label>
@@ -193,7 +194,7 @@ export default function AuthModal() {
         )}
 
         <label className="mt-4 block text-sm font-semibold">
-          Email
+          {tr('Email')}
           <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" className="input mt-1.5" autoComplete="email" />
           {errors.email && <span className="mt-1 block text-xs font-medium text-error">{errors.email}</span>}
           {mode === 'register' && <span className="mt-1 block text-xs font-normal text-on-surface-variant">Any valid email is accepted; .edu is not required.</span>}
@@ -212,7 +213,7 @@ export default function AuthModal() {
                 className="mt-0.5 accent-secondary"
               />
               <span>
-                Request Gold verification
+                {tr('Request Gold verification')}
                 <span className="mt-1 block text-xs font-normal leading-relaxed text-on-surface-variant">
                   Optional. Request review with {role === 'faculty' ? 'a faculty/work ID' : 'a student/work card'} or an institutional .edu email. You can join without either, but your account will remain unverified.
                 </span>
@@ -221,7 +222,7 @@ export default function AuthModal() {
             {requestGoldVerification && (
               <div className="mt-3 space-y-3">
                 <fieldset>
-                  <legend className="text-sm font-semibold">Verification method</legend>
+                  <legend className="text-sm font-semibold">{tr('Verification method')}</legend>
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     <label className={cx('flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-xs', verificationMethod === 'identity_document' ? 'border-secondary bg-secondary-fixed/60' : 'border-outline-variant')}>
                       <input
@@ -235,7 +236,7 @@ export default function AuthModal() {
                         }}
                         className="mt-0.5 accent-secondary"
                       />
-                      <span>{role === 'faculty' ? 'Faculty/work ID' : 'Student/work card'}</span>
+                      <span>{role === 'faculty' ? tr('Faculty/work ID') : tr('Student/work card')}</span>
                     </label>
                     <label className={cx('flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-xs', verificationMethod === 'edu_email' ? 'border-secondary bg-secondary-fixed/60' : 'border-outline-variant')}>
                       <input
@@ -250,25 +251,25 @@ export default function AuthModal() {
                         }}
                         className="mt-0.5 accent-secondary"
                       />
-                      <span>.edu email</span>
+                      <span>{tr('.edu email')}</span>
                     </label>
                   </div>
                 </fieldset>
                 {verificationMethod === 'identity_document' ? (
                   <>
                     <label className="block text-sm font-semibold">
-                      Identification type
+                      {tr('Identification type')}
                       <select
                         value={identityDocumentType}
                         onChange={(e) => setIdentityDocumentType(e.target.value as IdentityDocumentType)}
                         className="input mt-1.5"
                       >
-                        <option value="student_card">Student card</option>
-                        <option value="work_card">{role === 'faculty' ? 'Faculty / work ID' : 'Work card'}</option>
+                        <option value="student_card">{tr('Student card')}</option>
+                        <option value="work_card">{role === 'faculty' ? tr('Faculty / work ID') : tr('Work card')}</option>
                       </select>
                     </label>
                     <label className="block text-sm font-semibold">
-                      {role === 'faculty' ? 'Upload faculty / work ID' : 'Upload student / work card'}
+                      {role === 'faculty' ? tr('Upload faculty / work ID') : tr('Upload student / work card')}
                       <input
                         type="file"
                         accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
@@ -279,7 +280,7 @@ export default function AuthModal() {
                         className="mt-1.5 block w-full text-xs text-on-surface-variant file:mr-3 file:rounded-lg file:border-0 file:bg-secondary-fixed file:px-3 file:py-2 file:font-semibold file:text-secondary"
                         aria-invalid={Boolean(errors.identityDocument)}
                       />
-                      <span className="mt-1 block text-xs font-normal text-on-surface-variant">PDF, JPG, or PNG • maximum 5 MB. Do not upload unrelated documents.</span>
+                      <span className="mt-1 block text-xs font-normal text-on-surface-variant">{tr('PDF, JPG, or PNG • maximum 5 MB. Do not upload unrelated documents.')}</span>
                       {identityDocument && <span className="mt-1 block truncate text-xs text-on-surface-variant">{identityDocument.name}</span>}
                       {errors.identityDocument && <span className="mt-1 block text-xs font-medium text-error">{errors.identityDocument}</span>}
                     </label>
@@ -295,7 +296,7 @@ export default function AuthModal() {
         )}
 
         <label className="mt-4 block text-sm font-semibold">
-          Password
+          {tr('Password')}
           <span className="relative mt-1.5 block">
             <input
               value={password}
@@ -314,14 +315,14 @@ export default function AuthModal() {
               type="button"
               onClick={() => setShowPassword((value) => !value)}
               className="absolute inset-y-0 right-2 flex items-center px-2 text-on-surface-variant hover:text-secondary"
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-label={showPassword ? tr('Hide password') : tr('Show password')}
               aria-pressed={showPassword}
             >
               <Icon name={showPassword ? 'visibility_off' : 'visibility'} />
             </button>
           </span>
           {mode === 'register' && (
-            <ul id="password-requirements" className="mt-2 space-y-1 text-xs font-medium" aria-label="Password requirements">
+            <ul id="password-requirements" className="mt-2 space-y-1 text-xs font-medium" aria-label={tr('Password requirements')}>
               {passwordRequirements.map((requirement) => (
                 <li key={requirement.label} className={requirement.met ? 'flex items-center gap-1.5 text-green-700' : 'flex items-center gap-1.5 text-on-surface-variant'}>
                   <Icon name={requirement.met ? 'check_circle' : 'radio_button_unchecked'} className="!text-[15px]" />
@@ -335,14 +336,14 @@ export default function AuthModal() {
 
         {errors.form && <p role="alert" className="mt-4 rounded-lg bg-error-container px-3 py-2 text-sm text-on-error-container">{errors.form}</p>}
         <button type="submit" disabled={busy} className="btn-primary mt-6 w-full !h-11">
-          {busy ? 'Please wait…' : mode === 'login' ? 'Sign In' : 'Create Account'}
+          {busy ? tr('Please wait…') : mode === 'login' ? tr('Sign In') : tr('Create Account')}
         </button>
         <div className="mt-3 flex items-center justify-between gap-3 text-sm">
-          <button type="button" className="font-semibold text-secondary" onClick={() => showToast('Password reset is not connected yet', 'info')}>
-            Forgot password?
+          <button type="button" className="font-semibold text-secondary" onClick={() => showToast(tr('Password reset is not connected yet'), 'info')}>
+            {tr('Forgot password?')}
           </button>
           <button type="button" className="font-semibold text-secondary" onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}>
-            {mode === 'login' ? 'Create account' : 'Already have an account? Sign in'}
+            {mode === 'login' ? tr('Create account') : tr('Already have an account? Sign in')}
           </button>
         </div>
       </form>
