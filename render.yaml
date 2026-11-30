@@ -1,7 +1,7 @@
 # Render Blueprint: the frontend as a free static site, deployed on every push to main.
 services:
   - type: web
-    name: academix-web
+    name: academixaz
     runtime: static
     branch: main
     buildCommand: npm ci && npm run build
