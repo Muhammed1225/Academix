@@ -22,6 +22,7 @@ export interface ApiPost {
   channelId: string;
   forum?: string;
   universityId?: string;
+  partnershipCompetition?: string;
   attachment?: Post['attachment'];
   image?: Post['image'];
   votes: number;
@@ -93,6 +94,7 @@ export function toPost(post: ApiPost): Post {
     body: post.body,
     channelId: post.channelId,
     ...(post.universityId ? { universityId: post.universityId } : {}),
+    ...(post.partnershipCompetition ? { partnershipCompetition: post.partnershipCompetition } : {}),
     ...(post.attachment ? { attachment: post.attachment } : {}),
     ...(post.image ? { image: post.image } : {}),
     votes: post.votes,
@@ -180,6 +182,7 @@ export interface PostInput {
   anonymous?: boolean;
   image?: Post['image'];
   universityId?: string;
+  partnershipCompetition?: string;
   replyVisibility?: 'everyone' | 'connections' | 'none';
   draft?: boolean;
   scheduledFor?: string;

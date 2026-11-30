@@ -1,3 +1,5 @@
+import type { EventFilterMetadata } from './eventFilterOptions';
+
 /** Credential Protocol: ağdaki her hesabın doğrulama seviyesi. */
 export type Verification = 'gold' | 'edu' | 'prospective' | 'unverified';
 
@@ -42,6 +44,7 @@ export interface Post {
   body: string;
   channelId: string;
   universityId?: string;
+  partnershipCompetition?: string;
   attachment?: { fileName: string; meta: string };
   image?: { fileName: string; src: string };
   votes: number;
@@ -67,6 +70,7 @@ export interface Channel {
 export interface Event {
   id: string;
   photos: string[];
+  filterMetadata?: EventFilterMetadata;
   time: string;
   location: string;
   format: string;

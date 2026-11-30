@@ -141,6 +141,7 @@ export default function FeedPage() {
   const [selectedAuthorFilters, setSelectedAuthorFilters] = useState<FeedAuthorFilter[]>([]);
   const [selectedVerifications, setSelectedVerifications] = useState<Verification[]>([]);
   const [selectedGraduationYears, setSelectedGraduationYears] = useState<string[]>([]);
+  const [partnershipsOnly, setPartnershipsOnly] = useState(false);
   const [universitySearch, setUniversitySearch] = useState('');
   const [majorSearch, setMajorSearch] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
@@ -174,6 +175,7 @@ export default function FeedPage() {
     updateAuthorFilters(() => []);
     setSelectedVerifications([]);
     setSelectedGraduationYears([]);
+    setPartnershipsOnly(false);
     setSelectedUniversities([]);
     setSelectedMajors([]);
     setUniversitySearch('');
@@ -209,6 +211,7 @@ export default function FeedPage() {
     if (selectedAuthorFilters.length && !selectedAuthorFilters.some((filter) => postMatchesAuthorFilter(post, filter))) return false;
     if (selectedVerifications.length && !selectedVerifications.includes(post.author.verification)) return false;
     if (selectedGraduationYears.length && !selectedGraduationYears.includes(postGraduationYear(post))) return false;
+    if (partnershipsOnly && !post.partnershipCompetition) return false;
     const searchableText = normalized(`${post.title ?? ''} ${post.body} ${post.author.name} ${post.author.subtitle}`);
     if (normalizedQuery && !normalizedQuery.split(/\s+/).every((term) => searchableText.includes(term))) return false;
     if (selectedUniversities.length) {
@@ -247,7 +250,7 @@ export default function FeedPage() {
     }
     return true;
   });
-  const activeFilterCount = selectedAuthorFilters.length + selectedUniversities.length + selectedMajors.length + selectedGraduationYears.length + selectedVerifications.length;
+  const activeFilterCount = selectedAuthorFilters.length + selectedUniversities.length + selectedMajors.length + selectedGraduationYears.length + selectedVerifications.length + Number(partnershipsOnly);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]">
@@ -288,7 +291,7 @@ export default function FeedPage() {
               {tr('Posts from')}{activeFilterCount > 0 && ` (${activeFilterCount})`}
               <Icon name="expand_more" className="!text-[18px]" />
             </button>
-            {(selectedAuthorFilters.length > 0 || selectedVerifications.length > 0 || selectedGraduationYears.length > 0) && (
+            {(selectedAuthorFilters.length > 0 || selectedVerifications.length > 0 || selectedGraduationYears.length > 0 || partnershipsOnly) && (
               <div className="flex max-w-full flex-wrap justify-end gap-1.5" aria-label={tr('Selected post filters')}>
                 {selectedAuthorFilters.map((filter) => (
                   <span key={filter} className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary-fixed px-2.5 py-1 text-xs font-semibold text-on-secondary-fixed">
@@ -322,6 +325,14 @@ export default function FeedPage() {
                     </button>
                   </span>
                 ))}
+                {partnershipsOnly && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-secondary-fixed px-2.5 py-1 text-xs font-semibold text-on-secondary-fixed">
+                    {tr('Competition partnerships')}
+                    <button type="button" onClick={() => setPartnershipsOnly(false)} aria-label={tr('Remove competition partnerships filter')} className="inline-flex h-5 w-5 items-center justify-center rounded-full hover:bg-white/70">
+                      <Icon name="close" className="!text-[13px]" />
+                    </button>
+                  </span>
+                )}
               </div>
             )}
             {authorFilterOpen && (
@@ -355,6 +366,19 @@ export default function FeedPage() {
                         </label>
                       ))}
                     </div>
+                  </fieldset>
+
+                  <fieldset className="rounded-xl border border-outline-variant/50 p-3">
+                    <legend className="px-1 text-sm font-semibold text-primary">{tr('Post type')}</legend>
+                    <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-surface-container-low">
+                      <input
+                        type="checkbox"
+                        checked={partnershipsOnly}
+                        onChange={(event) => setPartnershipsOnly(event.target.checked)}
+                        className="h-4 w-4 accent-secondary"
+                      />
+                      {tr('Competition partnerships')}
+                    </label>
                   </fieldset>
 
                   <fieldset className="rounded-xl border border-outline-variant/50 p-3">

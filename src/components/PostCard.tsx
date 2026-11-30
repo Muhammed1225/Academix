@@ -68,6 +68,14 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
   return (
     <article className="card overflow-hidden">
       <div className="px-5 pt-5">
+        {post.partnershipCompetition && (
+          <div className="mb-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full bg-secondary-fixed px-3 py-1.5 text-xs font-semibold text-on-secondary-fixed">
+            <Icon name="groups" className="!text-[16px]" />
+            <span>{tr('Competition partnership')}</span>
+            <span aria-hidden="true">·</span>
+            <span>{tr(post.partnershipCompetition)}</span>
+          </div>
+        )}
         {authorHeader}
         {post.title && <h3 className="mt-4 font-headline text-xl font-semibold leading-snug text-primary">{post.title}</h3>}
         {university && (

@@ -8,13 +8,20 @@ import { Icon, Tag } from './ui';
 
 const isVerified = (event: Event) => event.tag === tr('Verified AMA') || event.tag.includes('Verified');
 
-export function PopularEventsCarousel() {
-  const events = useEvents();
+export function PopularEventsCarousel({ eventList }: { eventList?: Event[] }) {
+  const allEvents = useEvents();
+  const events = eventList ?? allEvents;
   const popularEvents = useMemo(
     () => [...events].sort((first, second) => (second.attending ?? 0) - (first.attending ?? 0)).slice(0, 7),
     [events],
   );
   const [activeSlide, setActiveSlide] = useState(0);
+
+  const currentSlide = popularEvents.length ? activeSlide % popularEvents.length : 0;
+
+  useEffect(() => {
+    setActiveSlide(0);
+  }, [popularEvents]);
 
   useEffect(() => {
     if (popularEvents.length < 2) return undefined;
@@ -22,7 +29,7 @@ export function PopularEventsCarousel() {
       setActiveSlide((current) => (current + 1) % popularEvents.length);
     }, 15_000);
     return () => window.clearInterval(intervalId);
-  }, [popularEvents.length]);
+  }, [popularEvents]);
 
   if (popularEvents.length === 0) return null;
 
@@ -43,7 +50,7 @@ export function PopularEventsCarousel() {
       <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-primary/70 to-transparent" />
       <div
         className="relative z-10 flex transition-transform duration-500 ease-in-out"
-        style={{ transform: `translateX(-${activeSlide * 100}%)` }}
+        style={{ transform: `translateX(-${currentSlide * 100}%)` }}
         aria-live="off"
       >
         {popularEvents.map((event, index) => (
@@ -81,25 +88,29 @@ export function PopularEventsCarousel() {
           </article>
         ))}
       </div>
-      <button
-        type="button"
-        onClick={showPrevious}
-        aria-label={tr('Previous featured event')}
-        className="absolute left-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-primary shadow-float transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-      >
-        <Icon name="chevron_left" />
-      </button>
-      <button
-        type="button"
-        onClick={showNext}
-        aria-label={tr('Next featured event')}
-        className="absolute right-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-primary shadow-float transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-      >
-        <Icon name="chevron_right" />
-      </button>
-      <span className="absolute bottom-3 right-4 z-20 rounded-full bg-primary/70 px-3 py-1 text-xs font-semibold text-white">
-        {activeSlide + 1} / {popularEvents.length}
-      </span>
+      {popularEvents.length > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={showPrevious}
+            aria-label={tr('Previous featured event')}
+            className="absolute left-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-primary shadow-float transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <Icon name="chevron_left" />
+          </button>
+          <button
+            type="button"
+            onClick={showNext}
+            aria-label={tr('Next featured event')}
+            className="absolute right-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-primary shadow-float transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <Icon name="chevron_right" />
+          </button>
+          <span className="absolute bottom-3 right-4 z-20 rounded-full bg-primary/70 px-3 py-1 text-xs font-semibold text-white">
+            {currentSlide + 1} / {popularEvents.length}
+          </span>
+        </>
+      )}
     </section>
   );
 }

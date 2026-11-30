@@ -122,7 +122,7 @@ interface AppState {
   vote: (postId: string, direction: 1 | -1) => void;
   toggleBookmark: (postId: string) => void;
   addComment: (postId: string, text: string) => void;
-  publish: (input: { title: string; body: string; forum: string; anonymous: boolean; image?: Post['image']; universityId?: string }
+  publish: (input: { title: string; body: string; forum: string; anonymous: boolean; image?: Post['image']; universityId?: string; partnershipCompetition?: string }
     & Pick<PostInput, 'replyVisibility' | 'draft' | 'scheduledFor'>) => Promise<boolean>;
   createGroup: (input: { name: string; bio: string; picture?: string; members: GroupMember[] }) => string | null;
   saveMentorQuestion: (input: { question: string; mentorId: string }) => Promise<boolean>;

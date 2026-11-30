@@ -3,7 +3,11 @@ import { create } from 'zustand';
 
 import { api, timeAgo } from './api';
 import { toPost, type ApiPost, type Channel } from './contentService';
+import { eventFilterMetadata } from './data/eventFilterMetadata';
 import type { College, Discussion, Event, Major, Mentor, MentorProfile, Review } from './data/types';
+
+const loadEvents = async () =>
+  (await api<Event[]>('/api/events')).map((event) => ({ ...event, filterMetadata: event.filterMetadata ?? eventFilterMetadata[event.id] }));
 
 /** Mentor card in the directory (frontend type Mentor plus directory details). */
 export interface DirectoryMentor extends Mentor {
@@ -203,7 +207,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
     const [mentors, channels, events, catalog] = await Promise.all([
       api<ApiMentorCard[]>('/api/mentors').catch(() => []),
       api<Channel[]>('/api/channels').catch(() => []),
-      api<Event[]>('/api/events').catch(() => []),
+      loadEvents().catch(() => []),
       api<{ forums: string[] }>('/api/catalog').catch(() => ({ forums: [] })),
     ]);
     set({ mentors: mentors.map(toMentor), channels, events, forums: catalog.forums });
@@ -217,7 +221,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
   },
 
   reloadEvents: async () => {
-    const events = await api<Event[]>('/api/events').catch(() => null);
+    const events = await loadEvents().catch(() => null);
     if (events) set({ events });
   },
 }));

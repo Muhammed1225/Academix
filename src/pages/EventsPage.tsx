@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import { errorMessage } from '../api';
@@ -6,10 +6,328 @@ import { useCatalog } from '../catalogStore';
 import { EventListingCard, PopularEventsCarousel } from '../components/Events';
 import { useEvents } from '../events';
 import { Icon, Tag } from '../components/ui';
+import { eventFilterOptions } from '../data/eventFilterOptions';
 import type { Event } from '../data/types';
 import { submitEventApplication } from '../eventApplicationsService';
 import { tr } from '../i18n';
 import { useApp } from '../store';
+
+type MultiSelectFilterKey =
+  | 'eventTypes'
+  | 'academicFields'
+  | 'educationLevels'
+  | 'locationModes'
+  | 'registrationStatuses'
+  | 'prices'
+  | 'organizers'
+  | 'participation'
+  | 'benefits';
+
+type DatePreset = '' | 'today' | 'tomorrow' | 'this-week' | 'this-weekend' | 'next-week' | 'this-month' | 'custom';
+
+interface EventFilters {
+  eventTypes: string[];
+  academicFields: string[];
+  educationLevels: string[];
+  locationModes: string[];
+  country: string;
+  city: string;
+  university: string;
+  datePreset: DatePreset;
+  dateFrom: string;
+  dateTo: string;
+  registrationStatuses: string[];
+  prices: string[];
+  organizers: string[];
+  participation: string[];
+  benefits: string[];
+}
+
+const initialEventFilters: EventFilters = {
+  eventTypes: [],
+  academicFields: [],
+  educationLevels: [],
+  locationModes: [],
+  country: '',
+  city: '',
+  university: '',
+  datePreset: '',
+  dateFrom: '',
+  dateTo: '',
+  registrationStatuses: [],
+  prices: [],
+  organizers: [],
+  participation: [],
+  benefits: [],
+};
+
+function CheckboxFilter<Option extends string>({
+  title,
+  options,
+  selected,
+  onToggle,
+}: {
+  title: string;
+  options: readonly Option[];
+  selected: readonly string[];
+  onToggle: (option: Option) => void;
+}) {
+  return (
+    <details className="rounded-lg border border-outline-variant/70 p-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-primary [&::-webkit-details-marker]:hidden">
+        <span>{tr(title)}</span>
+        <span className="flex items-center gap-2">
+          {selected.length > 0 && (
+            <span className="rounded-full bg-secondary-container px-2 py-0.5 text-xs text-primary">{selected.length}</span>
+          )}
+          <Icon name="expand_more" className="!text-xl text-on-surface-variant" />
+        </span>
+      </summary>
+      <fieldset className="mt-3 max-h-52 space-y-2 overflow-y-auto">
+        <legend className="sr-only">{tr(title)}</legend>
+        {options.map((option) => (
+          <label key={option} className="flex cursor-pointer items-start gap-2 text-sm text-on-surface-variant">
+            <input
+              type="checkbox"
+              checked={selected.includes(option)}
+              onChange={() => onToggle(option)}
+              className="mt-0.5 accent-secondary"
+            />
+            <span>{tr(option)}</span>
+          </label>
+        ))}
+      </fieldset>
+    </details>
+  );
+}
+
+function LocationFilter({
+  filters,
+  onTextChange,
+  onModeToggle,
+}: {
+  filters: EventFilters;
+  onTextChange: (field: 'country' | 'city' | 'university', value: string) => void;
+  onModeToggle: (option: string) => void;
+}) {
+  const selectedCount =
+    filters.locationModes.length +
+    Number(Boolean(filters.country.trim())) +
+    Number(Boolean(filters.city.trim())) +
+    Number(Boolean(filters.university.trim()));
+
+  return (
+    <details className="rounded-lg border border-outline-variant/70 p-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-primary [&::-webkit-details-marker]:hidden">
+        <span>{tr('Location')}</span>
+        <span className="flex items-center gap-2">
+          {selectedCount > 0 && (
+            <span className="rounded-full bg-secondary-container px-2 py-0.5 text-xs text-primary">{selectedCount}</span>
+          )}
+          <Icon name="expand_more" className="!text-xl text-on-surface-variant" />
+        </span>
+      </summary>
+      <div className="mt-3 space-y-3">
+        <fieldset>
+          <legend className="mb-2 text-xs font-semibold text-on-surface-variant">{tr('Attendance format')}</legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {eventFilterOptions.locationModes.map((mode) => (
+              <label key={mode} className="flex cursor-pointer items-center gap-2 text-sm text-on-surface-variant">
+                <input
+                  type="checkbox"
+                  checked={filters.locationModes.includes(mode)}
+                  onChange={() => onModeToggle(mode)}
+                  className="accent-secondary"
+                />
+                {tr(mode)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {([
+            ['country', 'Country'],
+            ['city', 'City'],
+            ['university', 'University'],
+          ] as const).map(([field, label]) => (
+            <label key={field} className="block text-xs font-semibold text-on-surface-variant">
+              {tr(label)}
+              <input
+                type="search"
+                value={filters[field]}
+                onChange={(event) => onTextChange(field, event.target.value)}
+                placeholder={tr(`Search ${label.toLowerCase()}`)}
+                className="input mt-1.5 text-sm font-normal"
+              />
+            </label>
+          ))}
+        </div>
+      </div>
+    </details>
+  );
+}
+
+function DateFilter({
+  filters,
+  onPresetChange,
+  onDateChange,
+}: {
+  filters: EventFilters;
+  onPresetChange: (preset: DatePreset) => void;
+  onDateChange: (field: 'dateFrom' | 'dateTo', value: string) => void;
+}) {
+  return (
+    <details className="rounded-lg border border-outline-variant/70 p-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-primary [&::-webkit-details-marker]:hidden">
+        <span>{tr('Date')}</span>
+        <span className="flex items-center gap-2">
+          {filters.datePreset && (
+            <span className="rounded-full bg-secondary-container px-2 py-0.5 text-xs text-primary">1</span>
+          )}
+          <Icon name="expand_more" className="!text-xl text-on-surface-variant" />
+        </span>
+      </summary>
+      <div className="mt-3">
+        <label className="block text-xs font-semibold text-on-surface-variant">
+          {tr('Date range')}
+          <select
+            value={filters.datePreset}
+            onChange={(event) => onPresetChange(event.target.value as DatePreset)}
+            className="input mt-1.5 text-sm font-normal"
+          >
+            <option value="">{tr('Any date')}</option>
+            <option value="today">{tr('Today')}</option>
+            <option value="tomorrow">{tr('Tomorrow')}</option>
+            <option value="this-week">{tr('This Week')}</option>
+            <option value="this-weekend">{tr('This Weekend')}</option>
+            <option value="next-week">{tr('Next Week')}</option>
+            <option value="this-month">{tr('This Month')}</option>
+            <option value="custom">{tr('Custom Date Range')}</option>
+          </select>
+        </label>
+        {filters.datePreset === 'custom' && (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <label className="block text-xs font-semibold text-on-surface-variant">
+              {tr('From')}
+              <input
+                type="date"
+                value={filters.dateFrom}
+                onChange={(event) => onDateChange('dateFrom', event.target.value)}
+                className="input mt-1.5 text-sm font-normal"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-on-surface-variant">
+              {tr('To')}
+              <input
+                type="date"
+                value={filters.dateTo}
+                onChange={(event) => onDateChange('dateTo', event.target.value)}
+                className="input mt-1.5 text-sm font-normal"
+              />
+            </label>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
+interface DateRange {
+  start?: Date;
+  end?: Date;
+}
+
+function parseLocalDate(value: string) {
+  if (!value) return undefined;
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function addDays(date: Date, count: number) {
+  const result = new Date(date);
+  result.setDate(result.getDate() + count);
+  return result;
+}
+
+function endOfDay(date: Date) {
+  const result = new Date(date);
+  result.setHours(23, 59, 59, 999);
+  return result;
+}
+
+function getDateRange(filters: EventFilters): DateRange | undefined {
+  if (!filters.datePreset) return undefined;
+  if (filters.datePreset === 'custom') {
+    const end = parseLocalDate(filters.dateTo);
+    return {
+      start: parseLocalDate(filters.dateFrom),
+      end: end ? endOfDay(end) : undefined,
+    };
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (filters.datePreset === 'today') return { start: today, end: endOfDay(today) };
+  if (filters.datePreset === 'tomorrow') {
+    const tomorrow = addDays(today, 1);
+    return { start: tomorrow, end: endOfDay(tomorrow) };
+  }
+
+  const startOfWeek = addDays(today, -((today.getDay() + 6) % 7));
+  if (filters.datePreset === 'this-week') return { start: startOfWeek, end: endOfDay(addDays(startOfWeek, 6)) };
+  if (filters.datePreset === 'this-weekend') {
+    const saturday = addDays(startOfWeek, 5);
+    return { start: saturday, end: endOfDay(addDays(saturday, 1)) };
+  }
+  if (filters.datePreset === 'next-week') {
+    const nextWeek = addDays(startOfWeek, 7);
+    return { start: nextWeek, end: endOfDay(addDays(nextWeek, 6)) };
+  }
+
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+  const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+  return { start: monthStart, end: endOfDay(monthEnd) };
+}
+
+function matchesText(value: string, search: string) {
+  return !search.trim() || value.toLowerCase().includes(search.trim().toLowerCase());
+}
+
+function filterEvents(allEvents: Event[], filters: EventFilters) {
+  const dateRange = getDateRange(filters);
+  return allEvents.filter((event) => {
+    const metadata = event.filterMetadata;
+    // Events without filter data are only listed while nothing is filtered.
+    if (!metadata) return JSON.stringify(filters) === JSON.stringify(initialEventFilters);
+    const eventDate = parseLocalDate(metadata.eventDate);
+    const matchesDate =
+      !dateRange ||
+      Boolean(
+        eventDate &&
+          (!dateRange.start || eventDate >= dateRange.start) &&
+          (!dateRange.end || eventDate <= dateRange.end),
+      );
+
+    return (
+      (filters.eventTypes.length === 0 || metadata.eventTypes.some((value) => filters.eventTypes.includes(value))) &&
+      (filters.academicFields.length === 0 ||
+        metadata.academicFields.length === 0 ||
+        metadata.academicFields.some((value) => filters.academicFields.includes(value))) &&
+      (filters.educationLevels.length === 0 ||
+        metadata.educationLevels.some((value) => filters.educationLevels.includes(value))) &&
+      (filters.locationModes.length === 0 || filters.locationModes.includes(metadata.locationMode)) &&
+      matchesText(metadata.country, filters.country) &&
+      matchesText(metadata.city, filters.city) &&
+      matchesText(metadata.university, filters.university) &&
+      matchesDate &&
+      (filters.registrationStatuses.length === 0 || filters.registrationStatuses.includes(metadata.registrationStatus)) &&
+      (filters.prices.length === 0 || filters.prices.includes(metadata.price)) &&
+      (filters.organizers.length === 0 || filters.organizers.includes(metadata.organizer)) &&
+      (filters.participation.length === 0 || metadata.participation.some((value) => filters.participation.includes(value))) &&
+      (filters.benefits.length === 0 || metadata.benefits.some((value) => filters.benefits.includes(value)))
+    );
+  });
+}
 
 function EventPhotoGallery({ event }: { event: Event }) {
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
@@ -149,6 +467,36 @@ export default function EventsPage() {
   const loaded = useCatalog((state) => state.loaded) && events.length > 0;
   const event = eventId ? events.find((item) => item.id === eventId) : undefined;
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filters, setFilters] = useState<EventFilters>(initialEventFilters);
+  const filteredEvents = useMemo(() => filterEvents(events, filters), [events, filters]);
+  const activeFilterCount =
+    filters.eventTypes.length +
+    filters.academicFields.length +
+    filters.educationLevels.length +
+    filters.locationModes.length +
+    Number(Boolean(filters.country.trim())) +
+    Number(Boolean(filters.city.trim())) +
+    Number(Boolean(filters.university.trim())) +
+    Number(Boolean(filters.datePreset)) +
+    filters.registrationStatuses.length +
+    filters.prices.length +
+    filters.organizers.length +
+    filters.participation.length +
+    filters.benefits.length;
+  const invalidDateRange =
+    filters.datePreset === 'custom' && Boolean(filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo);
+
+  const toggleSelection = (key: MultiSelectFilterKey, value: string) => {
+    setFilters((current) => {
+      const selected = current[key];
+      return {
+        ...current,
+        [key]: selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value],
+      };
+    });
+  };
+
   if (eventId && !event && !loaded) {
     return <p role="status" className="mx-auto max-w-3xl text-sm text-on-surface-variant">{tr('Loading events…')}</p>;
   }
@@ -241,25 +589,142 @@ export default function EventsPage() {
 
   return (
     <section className="mx-auto w-full max-w-content" aria-labelledby="events-heading">
-      <div className="mb-5 flex items-center gap-3">
-        <Link to="/" aria-label={tr('Back to feed')} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low">
-          <Icon name="arrow_back" />
-        </Link>
-        <div>
-          <p className="eyebrow text-secondary">{tr('Discover events')}</p>
-          <h1 id="events-heading" className="mt-1 font-headline text-2xl font-semibold text-primary sm:text-3xl">{tr('Browse events')}</h1>
-          <p className="mt-1 text-sm text-on-surface-variant">{tr('Explore upcoming AMAs, hackathons, and community events.')}</p>
+      <div className="mb-5 flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link to="/" aria-label={tr('Back to feed')} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low">
+            <Icon name="arrow_back" />
+          </Link>
+          <div className="min-w-0">
+            <p className="eyebrow text-secondary">{tr('Discover events')}</p>
+            <h1 id="events-heading" className="mt-1 font-headline text-2xl font-semibold text-primary sm:text-3xl">{tr('Browse events')}</h1>
+            <p className="mt-1 text-sm text-on-surface-variant">{tr('Explore upcoming AMAs, hackathons, and community events.')}</p>
+          </div>
         </div>
+        <button
+          type="button"
+          aria-expanded={filtersOpen}
+          aria-controls="event-filters-panel"
+          onClick={() => setFiltersOpen((open) => !open)}
+          className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-outline-variant bg-white px-3 py-2 text-sm font-medium text-primary shadow-sm transition hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary"
+        >
+          <Icon name="tune" className="!text-[18px] text-on-surface-variant" />
+          <span>{tr('Filter')}</span>
+          {activeFilterCount > 0 && (
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-secondary-container px-1 text-[11px] text-primary">
+              {activeFilterCount}
+            </span>
+          )}
+        </button>
       </div>
-      <p className="text-xs font-medium text-on-surface-variant" aria-live="polite">
-        {tr(events.length === 1 ? 'Showing {p0} available event' : 'Showing {p0} available events', { p0: events.length })}
+      <section
+        id="event-filters-panel"
+        hidden={!filtersOpen}
+        className="card mb-5 p-4 sm:p-5"
+        aria-labelledby="event-filters-heading"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="event-filters-heading" className="font-headline text-lg font-semibold text-primary">{tr('Filter events')}</h2>
+            <p className="mt-1 text-xs text-on-surface-variant">{tr('Choose multiple options within a category to broaden your results.')}</p>
+          </div>
+          <button
+            type="button"
+            disabled={activeFilterCount === 0}
+            onClick={() => setFilters({ ...initialEventFilters })}
+            className="text-sm font-semibold text-secondary hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {tr('Clear all')}
+          </button>
+        </div>
+        <div className="mt-4 grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <CheckboxFilter
+            title="Event type"
+            options={eventFilterOptions.eventTypes}
+            selected={filters.eventTypes}
+            onToggle={(value) => toggleSelection('eventTypes', value)}
+          />
+          <CheckboxFilter
+            title="Academic field"
+            options={eventFilterOptions.academicFields}
+            selected={filters.academicFields}
+            onToggle={(value) => toggleSelection('academicFields', value)}
+          />
+          <CheckboxFilter
+            title="Education level"
+            options={eventFilterOptions.educationLevels}
+            selected={filters.educationLevels}
+            onToggle={(value) => toggleSelection('educationLevels', value)}
+          />
+          <LocationFilter
+            filters={filters}
+            onTextChange={(field, value) => setFilters((current) => ({ ...current, [field]: value }))}
+            onModeToggle={(value) => toggleSelection('locationModes', value)}
+          />
+          <DateFilter
+            filters={filters}
+            onPresetChange={(datePreset) => setFilters((current) => ({ ...current, datePreset }))}
+            onDateChange={(field, value) => setFilters((current) => ({ ...current, [field]: value }))}
+          />
+          <CheckboxFilter
+            title="Registration status"
+            options={eventFilterOptions.registrationStatuses}
+            selected={filters.registrationStatuses}
+            onToggle={(value) => toggleSelection('registrationStatuses', value)}
+          />
+          <CheckboxFilter
+            title="Price"
+            options={eventFilterOptions.prices}
+            selected={filters.prices}
+            onToggle={(value) => toggleSelection('prices', value)}
+          />
+          <CheckboxFilter
+            title="Organizer"
+            options={eventFilterOptions.organizers}
+            selected={filters.organizers}
+            onToggle={(value) => toggleSelection('organizers', value)}
+          />
+          <CheckboxFilter
+            title="Participation"
+            options={eventFilterOptions.participation}
+            selected={filters.participation}
+            onToggle={(value) => toggleSelection('participation', value)}
+          />
+          <CheckboxFilter
+            title="Additional benefits"
+            options={eventFilterOptions.benefits}
+            selected={filters.benefits}
+            onToggle={(value) => toggleSelection('benefits', value)}
+          />
+        </div>
+      </section>
+      {invalidDateRange && (
+        <p role="alert" className="mt-3 text-sm font-medium text-error">{tr('The start date must be on or before the end date.')}</p>
+      )}
+      <p className="mt-4 text-xs font-medium text-on-surface-variant" aria-live="polite">
+        {tr('Showing {p0} of {p1} available events', { p0: filteredEvents.length, p1: events.length })}
       </p>
-      <div className="mt-4">
-        <PopularEventsCarousel />
-      </div>
-      <div className="mt-5 grid auto-rows-fr items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {events.map((availableEvent) => <EventListingCard key={availableEvent.id} event={availableEvent} />)}
-      </div>
+      {filteredEvents.length > 0 ? (
+        <>
+          <div className="mt-4">
+            <PopularEventsCarousel eventList={filteredEvents} />
+          </div>
+          <div className="mt-5 grid auto-rows-fr items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredEvents.map((availableEvent) => <EventListingCard key={availableEvent.id} event={availableEvent} />)}
+          </div>
+        </>
+      ) : (
+        <div className="card mt-5 p-8 text-center">
+          <h2 className="font-headline text-xl font-semibold text-primary">{tr('No events match these filters')}</h2>
+          <p className="mt-2 text-sm text-on-surface-variant">{tr('Try changing your criteria or clearing all filters.')}</p>
+          <button
+            type="button"
+            onClick={() => setFilters({ ...initialEventFilters })}
+            className="btn-primary mx-auto mt-4"
+          >
+            {tr('Clear filters')}
+          </button>
+        </div>
+      )}
     </section>
   );
 }
