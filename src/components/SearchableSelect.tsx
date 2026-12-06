@@ -1,4 +1,3 @@
-import { tr } from '../i18n';
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 
 import { cx, Icon } from './ui';
@@ -101,7 +100,7 @@ export default function SearchableSelect({ label, value, onChange, options, opti
           className={cx('cursor-pointer px-3.5 py-2 text-sm font-normal text-on-surface hover:bg-surface-container-low', index === activeIndex && 'bg-surface-container-low')}
         >
           {option}
-        </li>) : <li role="option" aria-disabled="true" className="px-3.5 py-2 text-sm font-normal text-on-surface-variant">{tr('No results found')}</li>}
+        </li>) : <li role="option" aria-disabled="true" className="px-3.5 py-2 text-sm font-normal text-on-surface-variant">No results found</li>}
     </ul>}
     {error && <span id={`${id}-error`} role="alert" className="mt-1 block text-xs font-medium text-error">{error}</span>}
   </div>;

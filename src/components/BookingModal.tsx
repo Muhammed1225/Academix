@@ -1,80 +1,42 @@
-import { tr } from '../i18n';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
-import { api, errorMessage } from '../api';
-
-import { BRAND } from '../data/brand';
+import { BRAND } from '../data/mock';
 import { useApp } from '../store';
 import { Icon, Modal, Tag, cx } from './ui';
 
-interface Availability {
-  days: { date: string; freeSlots: string[] }[];
-  topics: string[];
-}
+const dates = [
+  ['Thu', '24'],
+  ['Fri', '25'],
+  ['Mon', '28'],
+  ['Wed', '30'],
+] as const;
+const slots = ['3:00 PM - 3:30 PM', '4:30 PM - 5:00 PM', '6:00 PM - 6:30 PM', '7:30 PM - 8:00 PM'];
+const topics = ['SCS supplemental essay', 'Course planning', 'Research & labs', 'Campus life'];
 
-export function BookingPanel({ mentorId, mentorName, onDone }: { mentorId: string; mentorName: string; onDone?: () => void }) {
+export function BookingPanel({ mentorName, onDone }: { mentorName: string; onDone?: () => void }) {
   const showToast = useApp((s) => s.showToast);
-  const signedIn = useApp((s) => s.signedIn);
-  const setAuthOpen = useApp((s) => s.setAuthOpen);
   const [video, setVideo] = useState(true);
   const [date, setDate] = useState(0);
   const [slot, setSlot] = useState<number | null>(null);
-  const [availability, setAvailability] = useState<Availability | null>(null);
-  const [topic, setTopic] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [topic, setTopic] = useState(topics[0]);
 
-  useEffect(() => {
-    let active = true;
-    api<Availability>(`/api/mentors/${encodeURIComponent(mentorId)}/availability`)
-      .then((result) => {
-        if (!active) return;
-        setAvailability(result);
-        setTopic(result.topics[0] ?? '');
-      })
-      .catch(() => { if (active) setAvailability({ days: [], topics: [] }); });
-    return () => { active = false; };
-  }, [mentorId]);
-
-  const dates = (availability?.days ?? []).slice(0, 4);
-  const slots = dates[date]?.freeSlots ?? [];
-  const topics = availability?.topics ?? [];
-  const dayLabel = (value: string) => {
-    const parsed = new Date(`${value}T12:00:00`);
-    return [parsed.toLocaleDateString(undefined, { weekday: 'short' }), String(parsed.getDate())] as const;
-  };
-
-  const confirm = async () => {
-    if (slot === null || !dates[date]) return;
-    if (!signedIn) {
-      setAuthOpen(true);
-      return;
-    }
-    setBusy(true);
-    try {
-      await api(`/api/mentors/${encodeURIComponent(mentorId)}/sessions`, {
-        method: 'POST',
-        body: { type: video ? 'video_call' : 'async_essay_review', date: dates[date].date, slot: slots[slot], topic },
-      });
-      const [day, num] = dayLabel(dates[date].date);
-      showToast(tr('Session confirmed: {p0} {p1}, {p2} with {p3}', { p0: day, p1: num, p2: slots[slot].split(' - ')[0], p3: mentorName }));
-      setSlot(null);
-      onDone?.();
-    } catch (reason) {
-      showToast(errorMessage(reason, 'Unable to book this session.'), 'error');
-    } finally {
-      setBusy(false);
-    }
+  const confirm = () => {
+    if (slot === null) return;
+    const [day, num] = dates[date];
+    showToast(`Session confirmed: ${day} ${num}, ${slots[slot].split(' - ')[0]} with ${mentorName}`);
+    setSlot(null);
+    onDone?.();
   };
 
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-headline text-lg font-semibold text-primary">{tr('Schedule Mentorship')}</h3>
-        <Tag tone="green">{tr('Free Peer Session')}</Tag>
+        <h3 className="font-headline text-lg font-semibold text-primary">Schedule Mentorship</h3>
+        <Tag tone="green">Free Peer Session</Tag>
       </div>
-      <p className="mt-0.5 text-sm text-on-surface-variant">{tr('with {p0}', { p0: mentorName })}</p>
+      <p className="mt-0.5 text-sm text-on-surface-variant">with {mentorName}</p>
 
-      <p className="eyebrow mt-5">{tr('Format')}</p>
+      <p className="eyebrow mt-5">Format</p>
       <div className="mt-2 grid grid-cols-2 gap-2">
         {[
           [true, '1:1 Video Call (30m)', 'videocam'],
@@ -95,25 +57,22 @@ export function BookingPanel({ mentorId, mentorName, onDone }: { mentorId: strin
         ))}
       </div>
 
-      <p className="eyebrow mt-5">{tr('Select Date')}</p>
+      <p className="eyebrow mt-5">Select Date</p>
       <div className="mt-2 grid grid-cols-4 gap-2">
-        {dates.map((entry, i) => {
-          const [day, num] = dayLabel(entry.date);
-          return (
+        {dates.map(([day, num], i) => (
           <button
-            key={entry.date}
+            key={num}
             type="button"
-            onClick={() => { setDate(i); setSlot(null); }}
+            onClick={() => setDate(i)}
             className={cx('rounded-lg py-2 text-center', date === i ? 'bg-secondary text-white' : 'bg-surface-container-low text-primary hover:bg-surface-container')}
           >
             <div className={cx('text-xs font-semibold', date === i ? 'text-white/75' : 'text-on-surface-variant')}>{day}</div>
             <div className="text-lg font-bold">{num}</div>
           </button>
-          );
-        })}
+        ))}
       </div>
 
-      <p className="eyebrow mt-5">Available Slots (Baku time)</p>
+      <p className="eyebrow mt-5">Available Slots (EST)</p>
       <div className="mt-2 grid grid-cols-2 gap-2">
         {slots.map((s, i) => (
           <button
@@ -128,7 +87,7 @@ export function BookingPanel({ mentorId, mentorName, onDone }: { mentorId: strin
       </div>
 
       <label className="eyebrow mt-5 block">
-        {tr('Primary Discussion Topic')}
+        Primary Discussion Topic
         <select value={topic} onChange={(e) => setTopic(e.target.value)} className="input mt-2 normal-case tracking-normal text-on-surface">
           {topics.map((t) => (
             <option key={t}>{t}</option>
@@ -136,24 +95,23 @@ export function BookingPanel({ mentorId, mentorName, onDone }: { mentorId: strin
         </select>
       </label>
 
-      {availability && !slots.length && <p className="mt-2 text-xs text-on-surface-variant">{tr('No free slots on this day.')}</p>}
-      <button type="button" onClick={() => void confirm()} disabled={slot === null || busy} className="btn-primary mt-5 w-full !h-11">
+      <button type="button" onClick={confirm} disabled={slot === null} className="btn-primary mt-5 w-full !h-11">
         <Icon name="verified" />
-        {slot === null ? tr('Pick a time slot') : tr('Confirm Mentorship Session')}
+        {slot === null ? 'Pick a time slot' : 'Confirm Mentorship Session'}
       </button>
-      <p className="mt-2 text-center text-xs text-on-surface-variant">{tr('Protected by {p0} Academic Honor Protocol', { p0: BRAND })}</p>
+      <p className="mt-2 text-center text-xs text-on-surface-variant">Protected by {BRAND} Academic Honor Protocol</p>
     </div>
   );
 }
 
-export default function BookingModal({ mentorId, mentorName, open, onClose }: { mentorId: string; mentorName: string; open: boolean; onClose: () => void }) {
+export default function BookingModal({ mentorName, open, onClose }: { mentorName: string; open: boolean; onClose: () => void }) {
   return (
     <Modal open={open} onClose={onClose} label={`Book a session with ${mentorName}`} width="max-w-md">
       <div className="relative p-6 pt-12">
-        <button type="button" onClick={onClose} className="absolute right-4 top-4 rounded-full p-1.5 hover:bg-surface-container-low" aria-label={tr('Close')}>
+        <button type="button" onClick={onClose} className="absolute right-4 top-4 rounded-full p-1.5 hover:bg-surface-container-low" aria-label="Close">
           <Icon name="close" />
         </button>
-        {open && <BookingPanel mentorId={mentorId} mentorName={mentorName} onDone={onClose} />}
+        <BookingPanel mentorName={mentorName} onDone={onClose} />
       </div>
     </Modal>
   );

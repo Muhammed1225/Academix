@@ -1,7 +1,0 @@
-node_modules
-dist
-server
-.git
-.claude
-.env
-*.xlsx

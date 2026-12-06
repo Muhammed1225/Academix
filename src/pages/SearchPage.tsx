@@ -1,20 +1,19 @@
-import { useT, tr } from '../i18n';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import PostCard from '../components/PostCard';
 import SearchableSelect from '../components/SearchableSelect';
 import { Avatar, Icon, Tag, cx } from '../components/ui';
-import { useCatalog, useColleges, useMentorDirectory } from '../catalogStore';
+import { channels, colleges } from '../data/mock';
 import { matchesSearch, relevanceScore, rememberSearch, createSearchCatalog, type SearchCategory, type SearchItem } from '../data/search';
 import { useApp } from '../store';
 
 const categories: { id: SearchCategory | 'all'; label: string; icon: string }[] = [
-  { id: 'all', get label() { return tr('All'); }, icon: 'search' },
-  { id: 'universities', get label() { return tr('Universities'); }, icon: 'account_balance' },
-  { id: 'programmes', get label() { return tr('Programmes'); }, icon: 'school' },
-  { id: 'people', get label() { return tr('People'); }, icon: 'people' },
-  { id: 'discussions', get label() { return tr('Discussions'); }, icon: 'forum' },
+  { id: 'all', label: 'All', icon: 'search' },
+  { id: 'universities', label: 'Universities', icon: 'account_balance' },
+  { id: 'programmes', label: 'Programmes', icon: 'school' },
+  { id: 'people', label: 'People', icon: 'people' },
+  { id: 'discussions', label: 'Discussions', icon: 'forum' },
 ];
 
 const categoryIds = new Set(categories.map(({ id }) => id));
@@ -57,10 +56,10 @@ function SearchResultCard({ item, query }: { item: SearchItem; query: string }) 
       ? 'school'
       : 'person';
   const tag = item.category === 'universities'
-    ? tr('University')
+    ? 'University'
     : item.category === 'programmes'
-      ? tr('Programme')
-      : tr('Mentor');
+      ? 'Programme'
+      : 'Mentor';
   const tone = item.category === 'programmes' ? 'blue' : item.category === 'people' ? 'green' : 'neutral';
 
   return (
@@ -126,7 +125,6 @@ function FilterPanel({
   const institutionTypes = uniqueOptions(selectedCategoryItems.map((item) => item.institutionType));
   const disciplines = uniqueOptions(selectedCategoryItems.map((item) => item.discipline));
   const degrees = uniqueOptions(selectedCategoryItems.map((item) => item.degree));
-  const channels = useCatalog((state) => state.channels);
   const channelOptions = channels.map((channel) => channel.id);
   const showUniversity = ['all', 'programmes', 'people', 'discussions'].includes(category);
   const activeCount = ['university', 'location', 'institutionType', 'discipline', 'degree', 'channel']
@@ -136,48 +134,48 @@ function FilterPanel({
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold text-primary">Filters{activeCount ? ` (${activeCount})` : ''}</h2>
-        <button type="button" onClick={reset} className="text-xs font-semibold text-secondary hover:underline">{tr('Reset')}</button>
+        <button type="button" onClick={reset} className="text-xs font-semibold text-secondary hover:underline">Reset</button>
       </div>
-      {showUniversity && <FilterSelect label={tr('University')} value={params.get('university') ?? ''} options={universityOptions} onChange={(value) => setFilter('university', value)} />}
+      {showUniversity && <FilterSelect label="University" value={params.get('university') ?? ''} options={universityOptions} onChange={(value) => setFilter('university', value)} />}
       {(category === 'all' || category === 'universities') && (
         <>
-          <FilterSelect label={tr('Location')} value={params.get('location') ?? ''} options={locations} onChange={(value) => setFilter('location', value)} />
-          <FilterSelect label={tr('Institution type')} value={params.get('institutionType') ?? ''} options={institutionTypes} onChange={(value) => setFilter('institutionType', value)} />
+          <FilterSelect label="Location" value={params.get('location') ?? ''} options={locations} onChange={(value) => setFilter('location', value)} />
+          <FilterSelect label="Institution type" value={params.get('institutionType') ?? ''} options={institutionTypes} onChange={(value) => setFilter('institutionType', value)} />
         </>
       )}
       {(category === 'all' || category === 'programmes') && (
         <>
-          <FilterSelect label={tr('Discipline')} value={params.get('discipline') ?? ''} options={disciplines} onChange={(value) => setFilter('discipline', value)} />
-          <FilterSelect label={tr('Degree level')} value={params.get('degree') ?? ''} options={degrees} onChange={(value) => setFilter('degree', value)} />
+          <FilterSelect label="Discipline" value={params.get('discipline') ?? ''} options={disciplines} onChange={(value) => setFilter('discipline', value)} />
+          <FilterSelect label="Degree level" value={params.get('degree') ?? ''} options={degrees} onChange={(value) => setFilter('degree', value)} />
         </>
       )}
       {category === 'discussions' && (
         <label className="block text-sm font-semibold text-primary">
-          {tr('Discussion topic')}
+          Discussion topic
           <select
             value={params.get('channel') ?? ''}
             onChange={(event) => setFilter('channel', event.target.value)}
             className="input mt-2 !py-2.5"
           >
-            <option value="">{tr('All topics')}</option>
+            <option value="">All topics</option>
             {channelOptions.map((channelId) => (
               <option key={channelId} value={channelId}>{channels.find((channel) => channel.id === channelId)?.name ?? channelId}</option>
             ))}
           </select>
         </label>
       )}
-      {category === 'people' && <FilterSelect label={tr('Location')} value={params.get('location') ?? ''} options={locations} onChange={(value) => setFilter('location', value)} />}
+      {category === 'people' && <FilterSelect label="Location" value={params.get('location') ?? ''} options={locations} onChange={(value) => setFilter('location', value)} />}
       <label className="block text-sm font-semibold text-primary">
-        {tr('Sort by')}
+        Sort by
         <select
           value={params.get('sort') ?? defaultSort}
           onChange={(event) => setFilter('sort', event.target.value)}
           className="input mt-2 !py-2.5"
         >
-          <option value="relevance">{tr('Most relevant')}</option>
-          <option value="alphabetical">{tr('Alphabetical')}</option>
-          {category === 'all' || category === 'discussions' ? <option value="recent">{tr('Most recent')}</option> : null}
-          {category === 'all' || category === 'discussions' ? <option value="discussed">{tr('Most discussed')}</option> : null}
+          <option value="relevance">Most relevant</option>
+          <option value="alphabetical">Alphabetical</option>
+          {category === 'all' || category === 'discussions' ? <option value="recent">Most recent</option> : null}
+          {category === 'all' || category === 'discussions' ? <option value="discussed">Most discussed</option> : null}
         </select>
       </label>
     </div>
@@ -193,12 +191,8 @@ function FilterChip({ children, onRemove }: { children: ReactNode; onRemove: () 
 }
 
 export default function SearchPage() {
-  const t = useT();
   const [params, setParams] = useSearchParams();
   const posts = useApp((state) => state.posts);
-  const colleges = useColleges();
-  const mentors = useMentorDirectory();
-  const channels = useCatalog((state) => state.channels);
   const [draftQuery, setDraftQuery] = useState(params.get('q') ?? '');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [desktopFiltersOpen, setDesktopFiltersOpen] = useState(true);
@@ -207,7 +201,7 @@ export default function SearchPage() {
   const legacyCollege = colleges.find((college) => college.id === requestedUniversity);
   const category = params.get('type') ? safeCategory(params.get('type')) : legacyCollege ? 'discussions' : 'all';
   const universityFilter = legacyCollege?.name ?? requestedUniversity;
-  const catalog = useMemo(() => createSearchCatalog(posts, colleges, mentors), [posts, colleges, mentors]);
+  const catalog = useMemo(() => createSearchCatalog(posts), [posts]);
   const defaultSort: SortOrder = category === 'discussions' && !query ? 'recent' : query ? 'relevance' : 'alphabetical';
   const filterParams = new URLSearchParams(params);
   if (legacyCollege) filterParams.set('university', legacyCollege.name);
@@ -325,9 +319,9 @@ export default function SearchPage() {
     <div className="mx-auto max-w-content space-y-6">
       <header className="space-y-4">
         <div>
-          <p className="eyebrow text-secondary">{t('search.academixDiscovery', 'Academix discovery')}</p>
+          <p className="eyebrow text-secondary">Academix discovery</p>
           <h1 className="mt-1 font-headline text-3xl font-semibold text-primary">
-            {legacyCollege ? `Discussions about ${legacyCollege.shortName}` : query ? <>{tr('Results for “{p0}”', { p0: query })}</> : tr('Search Academix')}
+            {legacyCollege ? `Discussions about ${legacyCollege.shortName}` : query ? <>Results for “{query}”</> : 'Search Academix'}
           </h1>
           <p className="mt-1 text-sm text-on-surface-variant">
             {sortedItems.length} {sortedItems.length === 1 ? 'result' : 'results'} across universities, programmes, people, and discussions.
@@ -335,27 +329,27 @@ export default function SearchPage() {
         </div>
         <form onSubmit={submitSearch} className="flex gap-2">
           <label className="relative min-w-0 flex-1">
-            <span className="sr-only">{t('search.searchAcademix', 'Search Academix')}</span>
+            <span className="sr-only">Search Academix</span>
             <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-outline" />
             <input
               value={draftQuery}
               onChange={(event) => setDraftQuery(event.target.value)}
-              placeholder={tr('Search people, universities, programmes, or discussions')}
+              placeholder="Search people, universities, programmes, or discussions"
               className="input !py-3 pl-10"
             />
           </label>
           {draftQuery && (
-            <button type="button" onClick={() => { setDraftQuery(''); updateParams({ q: '' }); }} aria-label={tr('Clear search query')} className="btn-outline !px-3">
+            <button type="button" onClick={() => { setDraftQuery(''); updateParams({ q: '' }); }} aria-label="Clear search query" className="btn-outline !px-3">
               <Icon name="close" />
             </button>
           )}
-          <button type="submit" className="btn-primary !px-4" aria-label={tr('Submit search')}>
-            <Icon name="search" /><span className="hidden sm:inline">{t('search.search', 'Search')}</span>
+          <button type="submit" className="btn-primary !px-4" aria-label="Submit search">
+            <Icon name="search" /><span className="hidden sm:inline">Search</span>
           </button>
         </form>
       </header>
 
-      <nav aria-label={tr('Search result categories')} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <nav aria-label="Search result categories" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {categories.map((entry) => {
           const count = categoryCounts.get(entry.id) ?? 0;
           return (
@@ -379,9 +373,9 @@ export default function SearchPage() {
       {(query || chips.length > 0) && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-on-surface-variant">Active:</span>
-          {query && <FilterChip onRemove={() => updateParams({ q: '' })}>{tr('Query: {p0}', { p0: query })}</FilterChip>}
+          {query && <FilterChip onRemove={() => updateParams({ q: '' })}>Query: {query}</FilterChip>}
           {chips.map(({ key, value }) => <FilterChip key={key} onRemove={() => setFilter(key, '')}>{value}</FilterChip>)}
-          {(query || chips.length > 0) && <button type="button" onClick={clearAll} className="text-xs font-semibold text-secondary hover:underline">{t('search.clearAll', 'Clear all')}</button>}
+          {(query || chips.length > 0) && <button type="button" onClick={clearAll} className="text-xs font-semibold text-secondary hover:underline">Clear all</button>}
         </div>
       )}
 
@@ -400,7 +394,7 @@ export default function SearchPage() {
           className="btn-outline !py-2"
         >
           <Icon name={desktopFiltersOpen ? 'left_panel_close' : 'tune'} />
-          {desktopFiltersOpen ? tr('Hide filters') : tr('Show filters')}
+          {desktopFiltersOpen ? 'Hide filters' : 'Show filters'}
         </button>
       </div>
       <div className={cx('grid gap-6', desktopFiltersOpen ? 'lg:grid-cols-[250px_minmax(0,1fr)]' : 'lg:grid-cols-1')}>
@@ -419,7 +413,7 @@ export default function SearchPage() {
                       <span className="rounded-full bg-surface-container-low px-2 py-0.5 text-xs font-semibold text-on-surface-variant">{group.count}</span>
                     </h2>
                     <button type="button" onClick={() => setCategory(group.id)} className="text-sm font-semibold text-secondary hover:underline">
-                      {tr('View all')}
+                      View all
                     </button>
                   </div>
                   {group.items.map((item) => item.post
@@ -433,19 +427,19 @@ export default function SearchPage() {
             : <SearchResultCard key={item.id} item={item} query={query} />) : (
             <div className="card p-8 text-center sm:p-12">
               <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-secondary-fixed text-secondary"><Icon name="search_off" /></span>
-              <h2 className="mt-4 font-semibold text-primary">{t('search.noMatchingResults', 'No matching results')}</h2>
-              <p className="mt-1 text-sm text-on-surface-variant">{t('search.tryADifferentKeywordOr', 'Try a different keyword or remove a filter to broaden your search.')}</p>
+              <h2 className="mt-4 font-semibold text-primary">No matching results</h2>
+              <p className="mt-1 text-sm text-on-surface-variant">Try a different keyword or remove a filter to broaden your search.</p>
               {(activeFilterCount > 0 || query) && (
-                <button type="button" onClick={clearAll} className="btn-outline mt-4">{t('search.clearSearchAndFilters', 'Clear search and filters')}</button>
+                <button type="button" onClick={clearAll} className="btn-outline mt-4">Clear search and filters</button>
               )}
             </div>
           )}
           {category !== 'all' && sortedItems.length > pageSize && (
-            <nav aria-label={tr('Search result pages')} className="flex items-center justify-center gap-3 pt-4">
+            <nav aria-label="Search result pages" className="flex items-center justify-center gap-3 pt-4">
               <button type="button" disabled={page <= 1} onClick={() => updateParams({ page: String(page - 1) })} className="btn-outline !py-2 disabled:cursor-not-allowed disabled:opacity-50">
                 <Icon name="chevron_left" />Previous
               </button>
-              <span className="text-sm text-on-surface-variant">{tr('Page {p0} of {p1}', { p0: Math.min(page, pageCount), p1: pageCount })}</span>
+              <span className="text-sm text-on-surface-variant">Page {Math.min(page, pageCount)} of {pageCount}</span>
               <button type="button" disabled={page >= pageCount} onClick={() => updateParams({ page: String(page + 1) })} className="btn-outline !py-2 disabled:cursor-not-allowed disabled:opacity-50">
                 Next<Icon name="chevron_right" />
               </button>
@@ -458,13 +452,13 @@ export default function SearchPage() {
         <div className="fixed inset-0 z-[60] overflow-y-auto bg-white p-5 sm:p-8 lg:hidden">
           <div className="mx-auto max-w-lg">
             <div className="mb-6 flex items-center justify-between">
-              <h2 className="font-headline text-xl font-semibold text-primary">{t('search.filterResults', 'Filter results')}</h2>
-              <button type="button" onClick={() => setMobileFiltersOpen(false)} aria-label={tr('Close filters')} className="btn-ghost !p-2"><Icon name="close" /></button>
+              <h2 className="font-headline text-xl font-semibold text-primary">Filter results</h2>
+              <button type="button" onClick={() => setMobileFiltersOpen(false)} aria-label="Close filters" className="btn-ghost !p-2"><Icon name="close" /></button>
             </div>
             {filtersContent}
             <div className="mt-8 flex gap-3 border-t border-outline-variant/50 pt-5">
-              <button type="button" onClick={() => { resetFilters(); setMobileFiltersOpen(false); }} className="btn-outline flex-1 justify-center">{t('search.reset', 'Reset')}</button>
-              <button type="button" onClick={() => setMobileFiltersOpen(false)} className="btn-primary flex-1 justify-center">{t('search.applyFilters', 'Apply filters')}</button>
+              <button type="button" onClick={() => { resetFilters(); setMobileFiltersOpen(false); }} className="btn-outline flex-1 justify-center">Reset</button>
+              <button type="button" onClick={() => setMobileFiltersOpen(false)} className="btn-primary flex-1 justify-center">Apply filters</button>
             </div>
           </div>
         </div>

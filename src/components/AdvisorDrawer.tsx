@@ -1,4 +1,3 @@
-import { tr } from '../i18n';
 import type { CSSProperties, Ref } from 'react';
 
 import { useApp } from '../store';
@@ -23,7 +22,7 @@ export default function AdvisorDrawer({
   const isOpen = open ?? storeOpen;
   const close = onClose ?? (() => setOpen(false));
   return (
-    <Modal open={isOpen} onClose={close} label={tr('AI College Match')} width="max-w-xl" dialogStyle={dialogStyle} dialogRef={dialogRef}>
+    <Modal open={isOpen} onClose={close} label="AI College Match" width="max-w-xl" dialogStyle={dialogStyle} dialogRef={dialogRef}>
       <AdvisorChat
         mode="collegeMatch"
         onClose={close}

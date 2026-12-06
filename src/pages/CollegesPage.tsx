@@ -1,18 +1,17 @@
-import { useT, tr } from '../i18n';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { Icon, MetricTile } from '../components/ui';
 import UniversityAdmissionCalculator from '../components/UniversityAdmissionCalculator';
 import { isAdmissionPredictionRequest } from '../data/admission';
-import { useColleges } from '../catalogStore';
+import { colleges } from '../data/mock';
 import { universities } from '../data/educationOptions';
 import type { College } from '../data/types';
 import { useApp } from '../store';
 
 const normalizeName = (name: string) => name.replace(/\s*\([^)]*\)/g, '').trim().toLocaleLowerCase('en');
 
-function collegeForUniversity(colleges: College[], university: string) {
+function collegeForUniversity(university: string) {
   const normalizedName = normalizeName(university);
   return colleges.find((college) =>
     [college.name, college.shortName].some((name) => normalizeName(name) === normalizedName),
@@ -41,15 +40,15 @@ function UniversityCard({ university, college }: { university: string; college?:
         <Icon name="arrow_forward" className="text-secondary transition group-hover:translate-x-1" />
       </div>
       <p className="mt-1 text-sm text-on-surface-variant">
-        {college ? `${college.location} • ${college.kind}` : tr('University profile coming soon')}
+        {college ? `${college.location} • ${college.kind}` : 'University profile coming soon'}
       </p>
       <div className="mt-3 grid grid-cols-3 gap-2">
-        <MetricTile value={college?.stats.find((stat) => stat.label === 'Student Body')?.value ?? '—'} label={tr('Students')} />
-        <MetricTile value={averageAdmissionPoints} label={tr('Avg. admission points')} />
-        <MetricTile value={college ? String(college.majorCount) : '—'} label={tr('Majors')} />
+        <MetricTile value={college?.stats.find((stat) => stat.label === 'Student Body')?.value ?? '—'} label="Students" />
+        <MetricTile value={averageAdmissionPoints} label="Avg. admission points" />
+        <MetricTile value={college ? String(college.majorCount) : '—'} label="Majors" />
       </div>
       <p className="mt-3 flex items-center gap-1 text-sm font-semibold text-secondary">
-        {college ? tr('View university page') : tr('Full university page unavailable')}
+        {college ? 'View university page' : 'Full university page unavailable'}
         <Icon name="open_in_new" className="!text-[17px]" />
       </p>
     </>
@@ -86,7 +85,7 @@ function UniversitySections({ university, college }: { university: string; colle
       id: 'majors',
       href: college ? `/colleges/${college.id}/majors` : undefined,
       emoji: '🎓',
-      get title() { return tr('Majors'); },
+      title: 'Majors',
       content: majors.length ? (
         <div className="space-y-1.5">
           {majors.map((major) => {
@@ -102,24 +101,24 @@ function UniversitySections({ university, college }: { university: string; colle
                 <span className="block text-[11px] text-on-surface-variant">{major.category}</span>
                 {latest && projected !== undefined ? (
                   <div className="mt-1 grid grid-cols-2 gap-1.5 text-[11px]">
-                    <span className="text-on-surface-variant">{tr('{p0} past:', { p0: latest.year })} <strong className="text-primary">{latest.points}</strong></span>
-                    <span className="text-secondary">{tr('{p0} projected:', { p0: latest.year + 1 })} <strong>{projected}</strong></span>
+                    <span className="text-on-surface-variant">{latest.year} past: <strong className="text-primary">{latest.points}</strong></span>
+                    <span className="text-secondary">{latest.year + 1} projected: <strong>{projected}</strong></span>
                   </div>
-                ) : <span className="mt-1 block text-[11px] text-on-surface-variant">{tr('Point requirements unavailable')}</span>}
+                ) : <span className="mt-1 block text-[11px] text-on-surface-variant">Point requirements unavailable</span>}
               </div>
             );
           })}
           <p className="pt-1 text-[10px] leading-relaxed text-on-surface-variant">
-            {tr('Illustrative DIM-scale estimates out of 700, not official university cutoffs. Projections extend the most recent year-to-year trend.')}
+            Illustrative DIM-scale estimates out of 700, not official university cutoffs. Projections extend the most recent year-to-year trend.
           </p>
         </div>
-      ) : <p className="text-sm text-on-surface-variant">{tr('Major information for {p0} is not available yet.', { p0: university })}</p>,
+      ) : <p className="text-sm text-on-surface-variant">Major information for {university} is not available yet.</p>,
     },
     {
       id: 'news',
       href: college ? `/colleges/${college.id}#news` : undefined,
       emoji: '📰',
-      get title() { return tr('News'); },
+      title: 'News',
       content: relatedPosts.length ? (
         <ul className="space-y-1.5">
           {relatedPosts.slice(0, 3).map((post) => (
@@ -129,20 +128,20 @@ function UniversitySections({ university, college }: { university: string; colle
             </li>
           ))}
         </ul>
-      ) : <p className="text-sm text-on-surface-variant">{tr('No news has been shared about {p0} yet.', { p0: university })}</p>,
+      ) : <p className="text-sm text-on-surface-variant">No news has been shared about {university} yet.</p>,
     },
     {
       id: 'gallery',
       href: college ? `/colleges/${college.id}#gallery` : undefined,
       emoji: '📸',
-      get title() { return tr('Gallery'); },
+      title: 'Gallery',
       content: photos.length ? (
         <div className="grid grid-cols-2 gap-1.5">
           {photos.slice(0, 4).map((photo, index) => (
             <img key={`${photo.src}-${index}`} src={photo.src} alt={photo.alt} className="h-20 w-full rounded-lg object-cover" />
           ))}
         </div>
-      ) : <p className="text-sm text-on-surface-variant">{tr('Photos from {p0} are not available yet.', { p0: university })}</p>,
+      ) : <p className="text-sm text-on-surface-variant">Photos from {university} are not available yet.</p>,
     },
   ];
 
@@ -205,8 +204,8 @@ function UniversityListingCard({
             <Icon name="account_balance" className="absolute bottom-4 left-5 !text-5xl text-white/90" />
           </>
         )}
-        <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-primary">{college ? tr('Campus hub') : tr('University')}</span>
-        <span className="absolute right-3 top-3 rounded-full bg-primary/80 px-3 py-1 text-xs font-semibold text-white">{college ? `${college.mentorCount} mentors` : tr('Explore listing')}</span>
+        <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-primary">{college ? 'Campus hub' : 'University'}</span>
+        <span className="absolute right-3 top-3 rounded-full bg-primary/80 px-3 py-1 text-xs font-semibold text-white">{college ? `${college.mentorCount} mentors` : 'Explore listing'}</span>
       </div>
       <div className="p-4">
         <div className="flex items-start gap-2">
@@ -215,21 +214,19 @@ function UniversityListingCard({
         </div>
         <p className="mt-1 flex items-center gap-1.5 text-sm text-on-surface-variant">
           <Icon name="location_on" className="!text-[17px]" />
-          {college ? `${college.location} • ${college.kind}` : tr('Azerbaijan • University')}
+          {college ? `${college.location} • ${college.kind}` : 'Azerbaijan • University'}
         </p>
         <div className="mt-4 flex flex-wrap gap-1.5">
           {highlights.map((highlight) => <span key={highlight} className="rounded-full bg-surface-container-low px-2.5 py-1 text-xs font-medium text-on-surface-variant">{highlight}</span>)}
         </div>
-        {studentCount && <p className="mt-3 text-xs font-medium text-on-surface-variant">{tr('{p0} students listed', { p0: studentCount })}</p>}
-        <p className="mt-4 border-t border-outline-variant/50 pt-3 text-sm font-semibold text-secondary">{selected ? tr('Selected for preview') : college ? tr('Open campus preview') : tr('Preview university')}</p>
+        {studentCount && <p className="mt-3 text-xs font-medium text-on-surface-variant">{studentCount} students listed</p>}
+        <p className="mt-4 border-t border-outline-variant/50 pt-3 text-sm font-semibold text-secondary">{selected ? 'Selected for preview' : college ? 'Open campus preview' : 'Preview university'}</p>
       </div>
     </button>
   );
 }
 
 export default function CollegesPage() {
-  const t = useT();
-  const colleges = useColleges();
   const location = useLocation();
   const routeState: unknown = location.state;
   const routeRequest = routeState && typeof routeState === 'object' && 'admissionCalculatorRequest' in routeState
@@ -253,7 +250,7 @@ export default function CollegesPage() {
   const [visibleCount, setVisibleCount] = useState(12);
   const searchId = useId();
   const searchContainerRef = useRef<HTMLDivElement>(null);
-  const selectedCollege = collegeForUniversity(colleges, selectedUniversity);
+  const selectedCollege = collegeForUniversity(selectedUniversity);
   const matchingUniversities = useMemo(
     () => showAllUniversities
       ? universities
@@ -315,9 +312,9 @@ export default function CollegesPage() {
     <div className="space-y-8">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="font-headline text-3xl font-semibold text-primary sm:text-4xl">{t('colleges.exploreUniversities', 'Explore Universities')}</h1>
+          <h1 className="font-headline text-3xl font-semibold text-primary sm:text-4xl">Explore Universities</h1>
           <p className="mt-2 max-w-2xl text-on-surface-variant">
-            {tr('Find university hubs, explore academic programs, and connect with current students and mentors.')}
+            Find university hubs, explore academic programs, and connect with current students and mentors.
           </p>
         </div>
         <div className="w-full space-y-3 lg:w-[135%] lg:max-w-none">
@@ -331,13 +328,13 @@ export default function CollegesPage() {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block font-semibold text-primary">Which universities can I get into?</span>
-              <span className="mt-1 block text-xs text-on-surface-variant">{t('colleges.exploreAdmissionPossibilitiesBasedOn', 'Explore admission possibilities based on your exam results, compare your scores with university requirements, and see where you could be a strong fit.')}</span>
+              <span className="mt-1 block text-xs text-on-surface-variant">Explore admission possibilities based on your exam results, compare your scores with university requirements, and see where you could be a strong fit.</span>
             </span>
             <Icon name="arrow_forward" className="shrink-0 text-secondary transition group-hover:translate-x-1" />
           </button>
           <div ref={searchContainerRef} className="w-full">
             <form onSubmit={submitSearch} className="w-full">
-              <label htmlFor={searchId} className="sr-only">{t('colleges.searchUniversities', 'Search universities')}</label>
+              <label htmlFor={searchId} className="sr-only">Search universities</label>
               <div className="relative">
                 <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-outline" />
                 <input
@@ -359,14 +356,14 @@ export default function CollegesPage() {
                   }}
                   onFocus={() => setIsUniversityMenuOpen(true)}
                   onKeyDown={handleSearchKeyDown}
-                  placeholder={tr('Search')}
+                  placeholder="Search"
                   autoComplete="off"
                   className="input rounded-full pl-10 pr-20"
                 />
                 {(query || selectedUniversity) && (
                   <button
                     type="button"
-                    aria-label={tr('Clear university search')}
+                    aria-label="Clear university search"
                     onClick={() => {
                       setQuery('');
                       setSelectedUniversity('');
@@ -382,7 +379,7 @@ export default function CollegesPage() {
                 )}
                 <button
                   type="button"
-                  aria-label={isUniversityMenuOpen ? tr('Close university list') : tr('Open university list')}
+                  aria-label={isUniversityMenuOpen ? 'Close university list' : 'Open university list'}
                   aria-expanded={isUniversityMenuOpen}
                   onClick={() => {
                     const willOpen = !isUniversityMenuOpen;
@@ -414,7 +411,7 @@ export default function CollegesPage() {
                         {university}
                       </li>
                     )) : (
-                      <li role="option" aria-disabled="true" className="px-4 py-2.5 text-sm text-on-surface-variant">{t('colleges.noUniversitiesFound', 'No universities found.')}</li>
+                      <li role="option" aria-disabled="true" className="px-4 py-2.5 text-sm text-on-surface-variant">No universities found.</li>
                     )}
                   </ul>
                 )}
@@ -440,9 +437,9 @@ export default function CollegesPage() {
 
       <section id="browse-universities" aria-labelledby="university-listings-title" className="scroll-mt-24 space-y-5">
         <div>
-          <p className="eyebrow text-secondary">{t('colleges.findYourCampus', 'Find your campus')}</p>
-          <h2 id="university-listings-title" className="mt-1 font-headline text-2xl font-semibold text-primary sm:text-3xl">{t('colleges.browseUniversities', 'Browse universities')}</h2>
-          <p className="mt-1 text-sm text-on-surface-variant">{t('colleges.compareCampusHubsStudentCommunities', 'Compare campus hubs, student communities, and academic programs.')}</p>
+          <p className="eyebrow text-secondary">Find your campus</p>
+          <h2 id="university-listings-title" className="mt-1 font-headline text-2xl font-semibold text-primary sm:text-3xl">Browse universities</h2>
+          <p className="mt-1 text-sm text-on-surface-variant">Compare campus hubs, student communities, and academic programs.</p>
         </div>
         <p className="text-xs font-medium text-on-surface-variant" aria-live="polite">
           Showing {Math.min(visibleCount, filteredUniversities.length)} of {filteredUniversities.length} universities
@@ -450,7 +447,7 @@ export default function CollegesPage() {
         {filteredUniversities.length ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {filteredUniversities.slice(0, visibleCount).map((university) => {
-              const college = collegeForUniversity(colleges, university);
+              const college = collegeForUniversity(university);
               return (
                 <UniversityListingCard
                   key={university}
@@ -466,7 +463,7 @@ export default function CollegesPage() {
             })}
           </div>
         ) : (
-          <div className="card p-8 text-center text-sm text-on-surface-variant">{t('colleges.noUniversitiesMatchThatSearch', 'No universities match that search.')}</div>
+          <div className="card p-8 text-center text-sm text-on-surface-variant">No universities match that search.</div>
         )}
         {visibleCount < filteredUniversities.length && (
           <div className="flex justify-center">

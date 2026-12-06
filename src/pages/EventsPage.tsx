@@ -1,15 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
-import { errorMessage } from '../api';
-import { useCatalog } from '../catalogStore';
 import { EventListingCard, PopularEventsCarousel } from '../components/Events';
-import { useEvents } from '../events';
 import { Icon, Tag } from '../components/ui';
 import { eventFilterOptions } from '../data/eventFilterOptions';
+import { events } from '../data/mock';
 import type { Event } from '../data/types';
 import { submitEventApplication } from '../eventApplicationsService';
-import { tr } from '../i18n';
 import { useApp } from '../store';
 
 type MultiSelectFilterKey =
@@ -75,7 +72,7 @@ function CheckboxFilter<Option extends string>({
   return (
     <details className="rounded-lg border border-outline-variant/70 p-3">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-primary [&::-webkit-details-marker]:hidden">
-        <span>{tr(title)}</span>
+        <span>{title}</span>
         <span className="flex items-center gap-2">
           {selected.length > 0 && (
             <span className="rounded-full bg-secondary-container px-2 py-0.5 text-xs text-primary">{selected.length}</span>
@@ -84,7 +81,7 @@ function CheckboxFilter<Option extends string>({
         </span>
       </summary>
       <fieldset className="mt-3 max-h-52 space-y-2 overflow-y-auto">
-        <legend className="sr-only">{tr(title)}</legend>
+        <legend className="sr-only">{title}</legend>
         {options.map((option) => (
           <label key={option} className="flex cursor-pointer items-start gap-2 text-sm text-on-surface-variant">
             <input
@@ -93,7 +90,7 @@ function CheckboxFilter<Option extends string>({
               onChange={() => onToggle(option)}
               className="mt-0.5 accent-secondary"
             />
-            <span>{tr(option)}</span>
+            <span>{option}</span>
           </label>
         ))}
       </fieldset>
@@ -119,7 +116,7 @@ function LocationFilter({
   return (
     <details className="rounded-lg border border-outline-variant/70 p-3">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-primary [&::-webkit-details-marker]:hidden">
-        <span>{tr('Location')}</span>
+        <span>Location</span>
         <span className="flex items-center gap-2">
           {selectedCount > 0 && (
             <span className="rounded-full bg-secondary-container px-2 py-0.5 text-xs text-primary">{selectedCount}</span>
@@ -129,7 +126,7 @@ function LocationFilter({
       </summary>
       <div className="mt-3 space-y-3">
         <fieldset>
-          <legend className="mb-2 text-xs font-semibold text-on-surface-variant">{tr('Attendance format')}</legend>
+          <legend className="mb-2 text-xs font-semibold text-on-surface-variant">Attendance format</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {eventFilterOptions.locationModes.map((mode) => (
               <label key={mode} className="flex cursor-pointer items-center gap-2 text-sm text-on-surface-variant">
@@ -139,7 +136,7 @@ function LocationFilter({
                   onChange={() => onModeToggle(mode)}
                   className="accent-secondary"
                 />
-                {tr(mode)}
+                {mode}
               </label>
             ))}
           </div>
@@ -151,12 +148,12 @@ function LocationFilter({
             ['university', 'University'],
           ] as const).map(([field, label]) => (
             <label key={field} className="block text-xs font-semibold text-on-surface-variant">
-              {tr(label)}
+              {label}
               <input
                 type="search"
                 value={filters[field]}
                 onChange={(event) => onTextChange(field, event.target.value)}
-                placeholder={tr(`Search ${label.toLowerCase()}`)}
+                placeholder={`Search ${label.toLowerCase()}`}
                 className="input mt-1.5 text-sm font-normal"
               />
             </label>
@@ -179,7 +176,7 @@ function DateFilter({
   return (
     <details className="rounded-lg border border-outline-variant/70 p-3">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-primary [&::-webkit-details-marker]:hidden">
-        <span>{tr('Date')}</span>
+        <span>Date</span>
         <span className="flex items-center gap-2">
           {filters.datePreset && (
             <span className="rounded-full bg-secondary-container px-2 py-0.5 text-xs text-primary">1</span>
@@ -189,26 +186,26 @@ function DateFilter({
       </summary>
       <div className="mt-3">
         <label className="block text-xs font-semibold text-on-surface-variant">
-          {tr('Date range')}
+          Date range
           <select
             value={filters.datePreset}
             onChange={(event) => onPresetChange(event.target.value as DatePreset)}
             className="input mt-1.5 text-sm font-normal"
           >
-            <option value="">{tr('Any date')}</option>
-            <option value="today">{tr('Today')}</option>
-            <option value="tomorrow">{tr('Tomorrow')}</option>
-            <option value="this-week">{tr('This Week')}</option>
-            <option value="this-weekend">{tr('This Weekend')}</option>
-            <option value="next-week">{tr('Next Week')}</option>
-            <option value="this-month">{tr('This Month')}</option>
-            <option value="custom">{tr('Custom Date Range')}</option>
+            <option value="">Any date</option>
+            <option value="today">Today</option>
+            <option value="tomorrow">Tomorrow</option>
+            <option value="this-week">This Week</option>
+            <option value="this-weekend">This Weekend</option>
+            <option value="next-week">Next Week</option>
+            <option value="this-month">This Month</option>
+            <option value="custom">Custom Date Range</option>
           </select>
         </label>
         {filters.datePreset === 'custom' && (
           <div className="mt-3 grid grid-cols-2 gap-2">
             <label className="block text-xs font-semibold text-on-surface-variant">
-              {tr('From')}
+              From
               <input
                 type="date"
                 value={filters.dateFrom}
@@ -217,7 +214,7 @@ function DateFilter({
               />
             </label>
             <label className="block text-xs font-semibold text-on-surface-variant">
-              {tr('To')}
+              To
               <input
                 type="date"
                 value={filters.dateTo}
@@ -297,8 +294,6 @@ function filterEvents(allEvents: Event[], filters: EventFilters) {
   const dateRange = getDateRange(filters);
   return allEvents.filter((event) => {
     const metadata = event.filterMetadata;
-    // Events without filter data are only listed while nothing is filtered.
-    if (!metadata) return JSON.stringify(filters) === JSON.stringify(initialEventFilters);
     const eventDate = parseLocalDate(metadata.eventDate);
     const matchesDate =
       !dateRange ||
@@ -347,19 +342,19 @@ function EventPhotoGallery({ event }: { event: Event }) {
 
   return (
     <section
-      aria-label={tr('Photos for {p0}', { p0: event.title })}
+      aria-label={`Photos for ${event.title}`}
       aria-roledescription="carousel"
       className="relative overflow-hidden rounded-xl bg-surface-container-low"
     >
       <div
         role="group"
         aria-roledescription="slide"
-        aria-label={tr('{p0} of {p1}', { p0: activePhotoIndex + 1, p1: photoCount })}
+        aria-label={`${activePhotoIndex + 1} of ${photoCount}`}
         className="relative"
       >
         <img
           src={event.photos[activePhotoIndex]}
-          alt={tr('{p0} event photo {p1}', { p0: event.title, p1: activePhotoIndex + 1 })}
+          alt={`${event.title} event photo ${activePhotoIndex + 1}`}
           className="h-[240px] w-full object-cover sm:h-[420px]"
         />
         {photoCount > 1 && (
@@ -367,7 +362,7 @@ function EventPhotoGallery({ event }: { event: Event }) {
             <button
               type="button"
               onClick={() => changePhoto(-1)}
-              aria-label={tr('Previous event photo')}
+              aria-label="Previous event photo"
               className="absolute left-3 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-primary shadow-float transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary"
             >
               <Icon name="chevron_left" />
@@ -375,7 +370,7 @@ function EventPhotoGallery({ event }: { event: Event }) {
             <button
               type="button"
               onClick={() => changePhoto(1)}
-              aria-label={tr('Next event photo')}
+              aria-label="Next event photo"
               className="absolute right-3 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-primary shadow-float transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary"
             >
               <Icon name="chevron_right" />
@@ -391,8 +386,7 @@ function EventApplicationPanel({ event }: { event: Event }) {
   const user = useApp((state) => state.user);
   const authChecked = useApp((state) => state.authChecked);
   const showToast = useApp((state) => state.showToast);
-  const reloadEvents = useCatalog((state) => state.reloadEvents);
-  const [submitted, setSubmitted] = useState(Boolean(event.applied));
+  const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -403,17 +397,16 @@ function EventApplicationPanel({ event }: { event: Event }) {
     setSubmitting(true);
     setError('');
     try {
-      await submitEventApplication({
+      await submitEventApplication(user, {
         eventId: event.id,
         name: String(formData.get('name') ?? ''),
         email: String(formData.get('email') ?? ''),
         message: String(formData.get('message') ?? ''),
       });
       setSubmitted(true);
-      showToast(tr('Application submitted for {p0}', { p0: event.title }), 'check');
-      void reloadEvents();
+      showToast(`Application submitted for ${event.title}`, 'check');
     } catch (reason) {
-      setError(errorMessage(reason, tr('Unable to submit your application. Please try again.')));
+      setError(reason instanceof Error ? reason.message : 'Unable to submit your application. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -421,39 +414,39 @@ function EventApplicationPanel({ event }: { event: Event }) {
 
   return (
     <section className="card h-fit p-5 sm:p-6" aria-labelledby="event-application-heading">
-      <p className="eyebrow text-secondary">{tr('Join this event')}</p>
-      <h2 id="event-application-heading" className="mt-1 font-headline text-xl font-semibold text-primary">{tr('Submit an application')}</h2>
-      <p className="mt-2 text-sm text-on-surface-variant">{tr('Tell the event host a little about yourself and why you would like to attend.')}</p>
+      <p className="eyebrow text-secondary">Join this event</p>
+      <h2 id="event-application-heading" className="mt-1 font-headline text-xl font-semibold text-primary">Submit an application</h2>
+      <p className="mt-2 text-sm text-on-surface-variant">Tell the event host a little about yourself and why you would like to attend.</p>
       {!authChecked ? (
-        <p role="status" className="mt-5 text-sm text-on-surface-variant">{tr('Checking your account…')}</p>
+        <p role="status" className="mt-5 text-sm text-on-surface-variant">Checking your account…</p>
       ) : !user ? (
         <div className="mt-5 rounded-lg bg-surface-container-low p-4">
-          <p className="text-sm text-on-surface-variant">{tr('Sign in to submit an application for this event.')}</p>
-          <Link to="/auth" className="btn-primary mt-3 inline-flex">{tr('Sign in to apply')}</Link>
+          <p className="text-sm text-on-surface-variant">Sign in to submit an application for this event.</p>
+          <Link to="/auth" className="btn-primary mt-3 inline-flex">Sign in to apply</Link>
         </div>
       ) : (
         <form className="mt-5 space-y-4" onSubmit={submitApplication}>
           <label className="block text-sm font-medium text-primary">
-            {tr('Full name')}
+            Full name
             <input name="name" autoComplete="name" defaultValue={user.name} required maxLength={100} className="input mt-1.5" />
           </label>
           <label className="block text-sm font-medium text-primary">
-            {tr('Email address')}
+            Email address
             <input type="email" name="email" autoComplete="email" defaultValue={user.email} required maxLength={254} className="input mt-1.5" />
           </label>
           <label className="block text-sm font-medium text-primary">
-            {tr('Why would you like to attend?')}
+            Why would you like to attend?
             <textarea name="message" rows={4} minLength={20} maxLength={1000} required className="input mt-1.5 resize-y" />
           </label>
           {error && <p role="alert" className="text-sm font-medium text-error">{error}</p>}
           {submitted && (
             <p role="status" className="text-sm font-medium text-on-tertiary-container">
-              {tr('Your application has been submitted.')}
+              Your application has been submitted.
             </p>
           )}
           <button type="submit" disabled={submitting || submitted} className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-60">
             <Icon name={submitted ? 'check' : 'send'} />
-            {submitting ? tr('Submitting…') : submitted ? tr('Application submitted') : tr('Submit application')}
+            {submitting ? 'Submitting…' : submitted ? 'Application submitted' : 'Submit application'}
           </button>
         </form>
       )}
@@ -463,13 +456,10 @@ function EventApplicationPanel({ event }: { event: Event }) {
 
 export default function EventsPage() {
   const { eventId } = useParams();
-  const events = useEvents();
-  const loaded = useCatalog((state) => state.loaded) && events.length > 0;
   const event = eventId ? events.find((item) => item.id === eventId) : undefined;
-
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<EventFilters>(initialEventFilters);
-  const filteredEvents = useMemo(() => filterEvents(events, filters), [events, filters]);
+  const filteredEvents = useMemo(() => filterEvents(events, filters), [filters]);
   const activeFilterCount =
     filters.eventTypes.length +
     filters.academicFields.length +
@@ -497,19 +487,15 @@ export default function EventsPage() {
     });
   };
 
-  if (eventId && !event && !loaded) {
-    return <p role="status" className="mx-auto max-w-3xl text-sm text-on-surface-variant">{tr('Loading events…')}</p>;
-  }
-
   if (eventId && !event) {
     return (
       <div className="mx-auto max-w-3xl">
         <Link to="/events" className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-secondary hover:underline">
-          <Icon name="arrow_back" /> {tr('All events')}
+          <Icon name="arrow_back" /> All events
         </Link>
         <div className="card p-8 text-center">
-          <h1 className="font-headline text-2xl font-semibold text-primary">{tr('Event not found')}</h1>
-          <p className="mt-2 text-sm text-on-surface-variant">{tr('This event may no longer be available.')}</p>
+          <h1 className="font-headline text-2xl font-semibold text-primary">Event not found</h1>
+          <p className="mt-2 text-sm text-on-surface-variant">This event may no longer be available.</p>
         </div>
       </div>
     );
@@ -527,45 +513,45 @@ export default function EventsPage() {
     return (
       <article className="mx-auto w-full max-w-content">
         <Link to="/events" className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-secondary hover:underline">
-          <Icon name="arrow_back" /> {tr('All events')}
+          <Icon name="arrow_back" /> All events
         </Link>
         <EventPhotoGallery key={event.id} event={event} />
 
         <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,13fr)_minmax(0,7fr)]">
           <section className="card p-5 sm:p-6" aria-labelledby="event-details-heading">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="eyebrow text-secondary">{tr('Event details')}</p>
-              <Tag tone={event.tag === tr('Verified AMA') ? 'green' : 'neutral'}>{event.tag}</Tag>
+              <p className="eyebrow text-secondary">Event details</p>
+              <Tag tone={event.tag.includes('Verified') ? 'green' : 'neutral'}>{event.tag}</Tag>
             </div>
             <h1 id="event-details-heading" className="mt-2 font-headline text-3xl font-semibold text-primary">{event.title}</h1>
             <dl className="mt-5 grid gap-3 sm:grid-cols-2">
               <div className="rounded-lg bg-surface-container-low p-3">
-                <dt className="eyebrow">{tr('Time')}</dt>
+                <dt className="eyebrow">Time</dt>
                 <dd className="mt-1 flex items-start gap-2 text-sm font-medium text-primary">
                   <Icon name="schedule" className="!text-[18px] text-secondary" /> {event.time}
                 </dd>
               </div>
               <div className="rounded-lg bg-surface-container-low p-3">
-                <dt className="eyebrow">{tr('Location')}</dt>
+                <dt className="eyebrow">Location</dt>
                 <dd className="mt-1 flex items-start gap-2 text-sm font-medium text-primary">
                   <Icon name="location_on" className="!text-[18px] text-secondary" /> {event.location}
                 </dd>
               </div>
               <div className="rounded-lg bg-surface-container-low p-3">
-                <dt className="eyebrow">{tr('Format')}</dt>
+                <dt className="eyebrow">Format</dt>
                 <dd className="mt-1 text-sm font-medium text-primary">{event.format}</dd>
               </div>
               <div className="rounded-lg bg-surface-container-low p-3">
-                <dt className="eyebrow">{tr('Entry requirements')}</dt>
+                <dt className="eyebrow">Entry requirements</dt>
                 <dd className="mt-1 text-sm font-medium text-primary">{event.entryRequirements}</dd>
               </div>
             </dl>
             <div className="mt-5 border-t border-outline-variant/50 pt-4">
-              <h2 className="font-headline text-lg font-semibold text-primary">{tr('General information')}</h2>
+              <h2 className="font-headline text-lg font-semibold text-primary">General information</h2>
               <p className="mt-2 text-sm leading-relaxed text-on-surface-variant">{event.description}</p>
               <p className="mt-3 text-sm font-medium text-secondary">{event.host}</p>
               {event.attending !== undefined && (
-                <p className="mt-2 text-xs text-on-surface-variant">{tr('{p0} attending', { p0: event.attending })}</p>
+                <p className="mt-2 text-xs text-on-surface-variant">{event.attending} attending</p>
               )}
             </div>
           </section>
@@ -575,8 +561,8 @@ export default function EventsPage() {
         {similarEvents.length > 0 && (
           <section className="mt-10" aria-labelledby="similar-events-heading">
             <div className="mb-4">
-              <p className="eyebrow text-secondary">{tr('Keep exploring')}</p>
-              <h2 id="similar-events-heading" className="mt-1 font-headline text-2xl font-semibold text-primary">{tr('Similar events')}</h2>
+              <p className="eyebrow text-secondary">Keep exploring</p>
+              <h2 id="similar-events-heading" className="mt-1 font-headline text-2xl font-semibold text-primary">Similar events</h2>
             </div>
             <div className="grid auto-rows-fr items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {similarEvents.map((similarEvent) => <EventListingCard key={similarEvent.id} event={similarEvent} />)}
@@ -591,13 +577,13 @@ export default function EventsPage() {
     <section className="mx-auto w-full max-w-content" aria-labelledby="events-heading">
       <div className="mb-5 flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <Link to="/" aria-label={tr('Back to feed')} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low">
+          <Link to="/" aria-label="Back to feed" className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low">
             <Icon name="arrow_back" />
           </Link>
           <div className="min-w-0">
-            <p className="eyebrow text-secondary">{tr('Discover events')}</p>
-            <h1 id="events-heading" className="mt-1 font-headline text-2xl font-semibold text-primary sm:text-3xl">{tr('Browse events')}</h1>
-            <p className="mt-1 text-sm text-on-surface-variant">{tr('Explore upcoming AMAs, hackathons, and community events.')}</p>
+            <p className="eyebrow text-secondary">Discover events</p>
+            <h1 id="events-heading" className="mt-1 font-headline text-2xl font-semibold text-primary sm:text-3xl">Browse events</h1>
+            <p className="mt-1 text-sm text-on-surface-variant">Explore upcoming AMAs, hackathons, and community events.</p>
           </div>
         </div>
         <button
@@ -608,7 +594,7 @@ export default function EventsPage() {
           className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-outline-variant bg-white px-3 py-2 text-sm font-medium text-primary shadow-sm transition hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary"
         >
           <Icon name="tune" className="!text-[18px] text-on-surface-variant" />
-          <span>{tr('Filter')}</span>
+          <span>Filter</span>
           {activeFilterCount > 0 && (
             <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-secondary-container px-1 text-[11px] text-primary">
               {activeFilterCount}
@@ -624,8 +610,8 @@ export default function EventsPage() {
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 id="event-filters-heading" className="font-headline text-lg font-semibold text-primary">{tr('Filter events')}</h2>
-            <p className="mt-1 text-xs text-on-surface-variant">{tr('Choose multiple options within a category to broaden your results.')}</p>
+            <h2 id="event-filters-heading" className="font-headline text-lg font-semibold text-primary">Filter events</h2>
+            <p className="mt-1 text-xs text-on-surface-variant">Choose multiple options within a category to broaden your results.</p>
           </div>
           <button
             type="button"
@@ -633,7 +619,7 @@ export default function EventsPage() {
             onClick={() => setFilters({ ...initialEventFilters })}
             className="text-sm font-semibold text-secondary hover:underline disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {tr('Clear all')}
+            Clear all
           </button>
         </div>
         <div className="mt-4 grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -698,10 +684,10 @@ export default function EventsPage() {
         </div>
       </section>
       {invalidDateRange && (
-        <p role="alert" className="mt-3 text-sm font-medium text-error">{tr('The start date must be on or before the end date.')}</p>
+        <p role="alert" className="mt-3 text-sm font-medium text-error">The start date must be on or before the end date.</p>
       )}
       <p className="mt-4 text-xs font-medium text-on-surface-variant" aria-live="polite">
-        {tr('Showing {p0} of {p1} available events', { p0: filteredEvents.length, p1: events.length })}
+        Showing {filteredEvents.length} of {events.length} available {events.length === 1 ? 'event' : 'events'}
       </p>
       {filteredEvents.length > 0 ? (
         <>
@@ -714,14 +700,14 @@ export default function EventsPage() {
         </>
       ) : (
         <div className="card mt-5 p-8 text-center">
-          <h2 className="font-headline text-xl font-semibold text-primary">{tr('No events match these filters')}</h2>
-          <p className="mt-2 text-sm text-on-surface-variant">{tr('Try changing your criteria or clearing all filters.')}</p>
+          <h2 className="font-headline text-xl font-semibold text-primary">No events match these filters</h2>
+          <p className="mt-2 text-sm text-on-surface-variant">Try changing your criteria or clearing all filters.</p>
           <button
             type="button"
             onClick={() => setFilters({ ...initialEventFilters })}
             className="btn-primary mx-auto mt-4"
           >
-            {tr('Clear filters')}
+            Clear filters
           </button>
         </div>
       )}

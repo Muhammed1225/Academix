@@ -1,4 +1,3 @@
-import { tr } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -25,7 +24,7 @@ function groupedItems(items: NotificationItem[]) {
   const groups: Record<string, NotificationItem[]> = { New: [], Today: [], Earlier: [] };
   for (const item of items) {
     const created = Date.parse(item.createdAt);
-    const key = !item.readAt ? tr('New') : created >= today ? tr('Today') : 'Earlier';
+    const key = !item.readAt ? 'New' : created >= today ? 'Today' : 'Earlier';
     groups[key].push(item);
   }
   return Object.entries(groups).filter(([, group]) => group.length > 0);
@@ -69,7 +68,7 @@ function NotificationRows({
                   </span>
                   <span className="mt-1 block text-xs text-on-surface-variant">{relativeTime(item.createdAt)}</span>
                 </span>
-                {!item.readAt && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-secondary" aria-label={tr('Unread')} />}
+                {!item.readAt && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-secondary" aria-label="Unread" />}
               </Link>
             ))}
           </div>
@@ -81,7 +80,7 @@ function NotificationRows({
 
 function NotificationSkeleton() {
   return (
-    <div className="space-y-4 p-4" aria-label={tr('Loading notifications')}>
+    <div className="space-y-4 p-4" aria-label="Loading notifications">
       {Array.from({ length: 5 }, (_, index) => (
         <div key={index} className="flex items-center gap-3">
           <span className="h-10 w-10 animate-pulse rounded-full bg-surface-container" />
@@ -112,23 +111,23 @@ function Preferences({
   }, [loadPreferences, user]);
 
   const options: { key: keyof NotificationPreferences; label: string; detail: string }[] = [
-    { key: 'messages', get label() { return tr('Messages'); }, detail: 'New messages and replies' },
-    { key: 'mentions', get label() { return tr('Mentions'); }, detail: 'When someone mentions you' },
-    { key: 'updates', get label() { return tr('Community updates'); }, detail: 'Important Academix announcements' },
+    { key: 'messages', label: 'Messages', detail: 'New messages and replies' },
+    { key: 'mentions', label: 'Mentions', detail: 'When someone mentions you' },
+    { key: 'updates', label: 'Community updates', detail: 'Important Academix announcements' },
   ];
 
   return (
     <div>
       <div className="flex items-center gap-2 border-b border-outline-variant/50 px-4 py-3">
-        <button type="button" onClick={onBack} aria-label={tr('Back to notifications')} className="rounded-full p-1 hover:bg-surface-container-low">
+        <button type="button" onClick={onBack} aria-label="Back to notifications" className="rounded-full p-1 hover:bg-surface-container-low">
           <Icon name="arrow_back" />
         </button>
-        <h2 className="flex-1 font-semibold text-primary">{tr('Notification preferences')}</h2>
+        <h2 className="flex-1 font-semibold text-primary">Notification preferences</h2>
       </div>
       {error ? (
         <div className="p-5 text-sm text-error">
           <p>{error}</p>
-          <button type="button" onClick={() => user && void loadPreferences(user)} className="mt-2 font-semibold underline">{tr('Retry')}</button>
+          <button type="button" onClick={() => user && void loadPreferences(user)} className="mt-2 font-semibold underline">Retry</button>
         </div>
       ) : loading ? <NotificationSkeleton /> : (
         <div className="divide-y divide-outline-variant/40">
@@ -189,7 +188,7 @@ export function NotificationFeed({
         .then(() => {
           if (item.conversationId) useApp.getState().markRead(item.conversationId);
         })
-        .catch(() => showToast(tr('Unable to update notification status'), 'error'));
+        .catch(() => showToast('Unable to update notification status', 'error'));
     }
     onClose?.();
   };
@@ -200,7 +199,7 @@ export function NotificationFeed({
       .then(() => {
         for (const item of items) if (item.conversationId) useApp.getState().markRead(item.conversationId);
       })
-      .catch(() => showToast(tr('Unable to mark notifications as read'), 'error'));
+      .catch(() => showToast('Unable to mark notifications as read', 'error'));
   };
 
   return (
@@ -210,20 +209,20 @@ export function NotificationFeed({
       ) : (
         <>
           <div className="flex items-center gap-2 border-b border-outline-variant/50 px-4 py-3">
-            <h2 className="flex-1 font-headline text-lg font-semibold text-primary">{tr('Notifications')}</h2>
+            <h2 className="flex-1 font-headline text-lg font-semibold text-primary">Notifications</h2>
             <button
               type="button"
               onClick={handleMarkAllRead}
               disabled={unreadCount === 0}
               className="text-xs font-semibold text-secondary hover:underline disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {tr('Mark all as read')}
+              Mark all as read
             </button>
             {!fullPage && (
               <button
                 type="button"
                 onClick={() => setShowPreferences(true)}
-                aria-label={tr('Notification settings')}
+                aria-label="Notification settings"
                 className="rounded-full p-1.5 text-on-surface-variant hover:bg-surface-container-low"
               >
                 <Icon name="settings" className="!text-[20px]" />
@@ -253,13 +252,13 @@ export function NotificationFeed({
           <div className={cx('min-h-0 flex-1 overflow-y-auto', fullPage ? 'max-h-[65vh]' : 'max-h-[calc(100dvh-150px)] lg:max-h-[calc(70vh-150px)]')}>
             {!user ? (
               <div className="p-7 text-center">
-                <p className="text-sm text-on-surface-variant">{tr('Sign in to see your notifications.')}</p>
-                <Link to="/auth" onClick={onClose} className="mt-3 inline-block text-sm font-semibold text-secondary hover:underline">{tr('Sign in')}</Link>
+                <p className="text-sm text-on-surface-variant">Sign in to see your notifications.</p>
+                <Link to="/auth" onClick={onClose} className="mt-3 inline-block text-sm font-semibold text-secondary hover:underline">Sign in</Link>
               </div>
             ) : error ? (
               <div className="flex flex-col items-center gap-2 p-8 text-center">
                 <p className="text-sm text-error">{error}</p>
-                <button type="button" onClick={() => user && void refresh(user, tab)} className="btn-secondary text-sm">{tr('Retry')}</button>
+                <button type="button" onClick={() => user && void refresh(user, tab)} className="btn-secondary text-sm">Retry</button>
               </div>
             ) : loading ? <NotificationSkeleton /> : items.length > 0 ? (
               <>
@@ -267,7 +266,7 @@ export function NotificationFeed({
                 {hasMore && (
                   <div className="p-3 text-center">
                     <button type="button" disabled={loadingMore} onClick={() => user && void loadMore(user, tab)} className="text-sm font-semibold text-secondary hover:underline disabled:opacity-50">
-                      {loadingMore ? tr('Loading…') : tr('Load more')}
+                      {loadingMore ? 'Loading…' : 'Load more'}
                     </button>
                   </div>
                 )}
@@ -275,18 +274,18 @@ export function NotificationFeed({
             ) : tab === 'all' && totalCount === 0 && groups.length === 0 ? (
               <div className="flex flex-col items-center px-8 py-10 text-center">
                 <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-secondary-fixed text-secondary"><Icon name="done_all" /></span>
-                <p className="font-semibold text-primary">{tr('You’re all caught up')}</p>
-                <p className="mt-1 text-sm text-on-surface-variant">{tr('We’ll let you know when something new comes in.')}</p>
+                <p className="font-semibold text-primary">You’re all caught up</p>
+                <p className="mt-1 text-sm text-on-surface-variant">We’ll let you know when something new comes in.</p>
               </div>
             ) : (
               <p className="p-6 text-center text-sm text-on-surface-variant">
-                {tab === 'unread' ? tr('No unread notifications.') : tab === 'messages' ? tr('No message notifications.') : tab === 'updates' ? tr('No updates yet.') : tr('No notifications yet.')}
+                {tab === 'unread' ? 'No unread notifications.' : tab === 'messages' ? 'No message notifications.' : tab === 'updates' ? 'No updates yet.' : 'No notifications yet.'}
               </p>
             )}
           </div>
           {!fullPage && (
             <Link to="/notifications" onClick={onClose} className="border-t border-outline-variant/50 px-4 py-3 text-center text-sm font-semibold text-secondary hover:bg-surface-container-low">
-              {tr('View all notifications')}
+              View all notifications
             </Link>
           )}
         </>

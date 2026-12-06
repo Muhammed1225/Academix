@@ -1,10 +1,9 @@
-import { useT, tr } from '../i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { Avatar, Icon, Modal, cx } from '../components/ui';
 import { sanitizeRichText } from '../components/RichText';
-import { useCatalog, useColleges } from '../catalogStore';
+import { colleges, composerForums, events } from '../data/mock';
 import { displayName } from '../data/userIdentity';
 import { useApp } from '../store';
 import { canUseProfileFrames } from '../data/profileFrames';
@@ -16,10 +15,13 @@ const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const emojis = ['😀', '😂', '😊', '😍', '🥳', '🤔', '👏', '🙌', '👍', '❤️', '🎓', '📚', '🧠', '💡', '🔬', '✨', '✅', '🎉', '🙏', '🚀'];
 
 const attachmentTypes = [
-  { icon: 'picture_as_pdf', get label() { return tr('PDF Dossier'); } },
-  { icon: 'poll', get label() { return tr('Student Poll'); } },
-  { icon: 'link', get label() { return tr('Course Link'); } },
+  { icon: 'picture_as_pdf', label: 'PDF Dossier' },
+  { icon: 'poll', label: 'Student Poll' },
+  { icon: 'link', label: 'Course Link' },
 ];
+const partnershipCompetitions = events
+  .filter((event) => event.filterMetadata.participation.includes('Team-Based') || event.filterMetadata.participation.includes('Team Formation Available'))
+  .map((event) => event.title);
 
 function nextLocalMinute() {
   const date = new Date();
@@ -83,7 +85,6 @@ function readImageAsDataUrl(file: File) {
 }
 
 export default function ComposePage() {
-  const t = useT();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const publish = useApp((s) => s.publish);
@@ -96,16 +97,9 @@ export default function ComposePage() {
   const [title, setTitle] = useState('');
   const [bodyHtml, setBodyHtml] = useState('');
   const [bodyText, setBodyText] = useState('');
-  const colleges = useColleges();
-  const composerForums = useCatalog((s) => s.forums);
-  const [forum, setForum] = useState(composerForums[0] ?? 'Undergrad Admissions & Essays');
-  const [saving, setSaving] = useState(false);
+  const [forum, setForum] = useState(composerForums[0]);
   const [replyVisibility, setReplyVisibility] = useState('Everyone');
   const [anonymous, setAnonymous] = useState(false);
-  // Stored in English like every event text; localized only for display.
-  const partnershipCompetitions = useCatalog((state) => state.events)
-    .filter(({ filterMetadata }) => filterMetadata?.participation.some((value) => value === 'Team-Based' || value === 'Team Formation Available'))
-    .map((event) => event.title);
   const [partnershipCompetition, setPartnershipCompetition] = useState('');
   const [draftPartnershipCompetition, setDraftPartnershipCompetition] = useState('');
   const [partnershipModalOpen, setPartnershipModalOpen] = useState(false);
@@ -127,7 +121,7 @@ export default function ComposePage() {
 
   const dirty = Boolean(title || bodyText || attachments.length || image || scheduledFor || partnershipCompetition);
   const error =
-    title.trim().length < 8 ? tr('Add a descriptive title (8+ characters)') : bodyText.trim().length < MIN_BODY ? `Write at least ${MIN_BODY} characters` : null;
+    title.trim().length < 8 ? 'Add a descriptive title (8+ characters)' : bodyText.trim().length < MIN_BODY ? `Write at least ${MIN_BODY} characters` : null;
 
   useEffect(() => {
     if (!scheduleOpen) return;
@@ -267,37 +261,25 @@ export default function ComposePage() {
     }
     setScheduledFor(scheduleAt);
     setScheduleOpen(false);
-    showToast(tr('Schedule time saved in this composer'), 'schedule');
+    showToast('Schedule time saved in this composer', 'schedule');
   };
 
   const leave = () => (dirty ? setConfirmDiscard(true) : navigate(-1));
 
-  const replyVisibilityValue = replyVisibility === 'Only my connections' ? 'connections' : replyVisibility === 'No one' ? 'none' : 'everyone';
-
-  const save = async (draft: boolean) => {
-    if (error || saving) return;
-    setSaving(true);
-    const ok = await publish({
+  const submit = () => {
+    if (error) return;
+    publish({
       title: title.trim(),
       body: sanitizeRichText(bodyHtml).trim(),
       forum,
       anonymous,
       image: image ?? undefined,
       universityId: university?.id,
-      replyVisibility: replyVisibilityValue,
-      ...(draft ? { draft: true } : scheduledFor ? { scheduledFor: new Date(scheduledFor).toISOString() } : {}),
       partnershipCompetition: partnershipCompetition || undefined,
     });
-    setSaving(false);
-    if (!ok) return;
-    showToast(draft
-      ? tr('Saved as private draft')
-      : scheduledFor
-        ? tr('Scheduled for {p0}', { p0: new Date(scheduledFor).toLocaleString() })
-        : anonymous ? tr('Dispatch published anonymously') : tr('Dispatch published to the feed'), draft ? 'save' : 'send');
+    showToast(anonymous ? 'Dispatch published anonymously' : 'Dispatch published to the feed', 'send');
     navigate('/');
   };
-  const submit = () => void save(false);
 
   const selectImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
@@ -322,19 +304,19 @@ export default function ComposePage() {
     }
   };
 
-  const authorName = anonymous ? tr('Anonymous Scholar') : user ? displayName(user.name, user.email) : 'Sign in to post';
+  const authorName = anonymous ? 'Anonymous Scholar' : user ? displayName(user.name, user.email) : 'Sign in to post';
 
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-headline text-3xl font-semibold text-primary">
-            {askingAffiliatedStudents ? `Ask the campus community at ${university?.name}` : tr('Collegiate Post Composer')}
+            {askingAffiliatedStudents ? `Ask the campus community at ${university?.name}` : 'Collegiate Post Composer'}
           </h1>
           <p className="mt-1 text-on-surface-variant">
             {askingAffiliatedStudents
-              ? tr('Ask a question for this university’s campus community.')
-              : tr('Draft verified dispatches, syllabus teardowns, or admissions advice for the network.')}
+              ? 'Ask a question for this university’s campus community.'
+              : 'Draft verified dispatches, syllabus teardowns, or admissions advice for the network.'}
           </p>
         </div>
         <button type="button" onClick={leave} className="btn-ghost">
@@ -350,11 +332,11 @@ export default function ComposePage() {
               <div className="font-semibold">{authorName}</div>
               <div className="flex items-center gap-1 text-xs text-on-surface-variant">
                 <Icon name="school" className="!text-[14px]" />
-                {anonymous ? tr('Identity hidden • credential still verified') : "Carnegie Mellon '25 (SCS Verified)"}
+                {anonymous ? 'Identity hidden • credential still verified' : "Carnegie Mellon '25 (SCS Verified)"}
               </div>
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
-              <span>{t('compose.postAnonymously', 'Post Anonymously')}</span>
+              <span>Post Anonymously</span>
               <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} className="peer sr-only" />
               <span className="relative h-6 w-11 rounded-full bg-outline-variant transition peer-checked:bg-secondary after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
             </label>
@@ -362,14 +344,14 @@ export default function ComposePage() {
 
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-outline-variant/50 px-4 py-3">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-primary">{tr('Competition partnership')}</p>
+              <p className="text-sm font-semibold text-primary">Competition partnership</p>
               <p className="mt-0.5 text-xs text-on-surface-variant">
-                {tr('Find teammates for a competition or team event.')}
-                {partnershipCompetition && <span className="ml-1 font-semibold text-secondary">{tr(partnershipCompetition)}</span>}
+                Find teammates for a competition or team event.
+                {partnershipCompetition && <span className="ml-1 font-semibold text-secondary">{partnershipCompetition}</span>}
               </p>
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
-              <span className="sr-only">{tr('Enable competition partnership')}</span>
+              <span className="sr-only">Enable competition partnership</span>
               <input
                 type="checkbox"
                 checked={Boolean(partnershipCompetition)}
@@ -394,17 +376,17 @@ export default function ComposePage() {
                 }}
                 className="text-sm font-semibold text-secondary hover:underline"
               >
-                {tr('Change')}
+                Change
               </button>
             )}
           </div>
 
           <label className="block text-sm font-semibold">
-            {tr('Who can reply?')}
+            Who can reply?
             <select value={replyVisibility} onChange={(event) => setReplyVisibility(event.target.value)} className="input mt-1.5">
-              <option>{t('compose.onlyMyConnections', 'Only my connections')}</option>
-              <option>{t('compose.everyone', 'Everyone')}</option>
-              <option>{t('compose.noOne', 'No one')}</option>
+              <option>Only my connections</option>
+              <option>Everyone</option>
+              <option>No one</option>
             </select>
           </label>
 
@@ -412,13 +394,13 @@ export default function ComposePage() {
             <div className="flex items-center gap-2 rounded-lg bg-secondary-fixed px-3 py-2 text-sm text-on-secondary-fixed">
               <Icon name="account_balance" />
               <span>
-                {askingAffiliatedStudents ? tr('Question tagged to') : tr('Experience tagged to')} <strong>{university.name}</strong>
+                {askingAffiliatedStudents ? 'Question tagged to' : 'Experience tagged to'} <strong>{university.name}</strong>
               </span>
             </div>
           )}
 
           <label className="block text-sm font-semibold">
-            {tr('Target Forum')}
+            Target Forum
             <select value={forum} onChange={(e) => setForum(e.target.value)} className="input mt-1.5">
               {composerForums.map((f) => (
                 <option key={f}>{f}</option>
@@ -429,7 +411,7 @@ export default function ComposePage() {
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder={askingAffiliatedStudents ? 'What would you like to ask?' : tr('Title of Academic Dispatch')}
+            placeholder={askingAffiliatedStudents ? 'What would you like to ask?' : 'Title of Academic Dispatch'}
             className="input !py-3 font-headline !text-xl font-semibold"
           />
 
@@ -463,8 +445,8 @@ export default function ComposePage() {
               })}
               <button
                 type="button"
-                title={tr('Insert emoji')}
-                aria-label={tr('Insert emoji')}
+                title="Insert emoji"
+                aria-label="Insert emoji"
                 aria-expanded={emojiOpen}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => setEmojiOpen((open) => !open)}
@@ -479,7 +461,7 @@ export default function ComposePage() {
                 accept="image/jpeg,image/png,image/webp,image/gif"
                 onChange={selectImage}
                 className="sr-only"
-                aria-label={tr('Choose an image to attach')}
+                aria-label="Choose an image to attach"
               />
               <button
                 type="button"
@@ -500,7 +482,7 @@ export default function ComposePage() {
               ))}
             </div>
             {emojiOpen && (
-              <div role="group" aria-label={tr('Choose an emoji')} className="flex flex-wrap gap-1 border-b border-outline-variant/50 bg-white px-3 py-2">
+              <div role="group" aria-label="Choose an emoji" className="flex flex-wrap gap-1 border-b border-outline-variant/50 bg-white px-3 py-2">
                 {emojis.map((emoji) => (
                   <button
                     key={emoji}
@@ -521,15 +503,15 @@ export default function ComposePage() {
               contentEditable
               suppressContentEditableWarning
               role="textbox"
-              aria-label={tr('Write your academic dispatch')}
+              aria-label="Write your academic dispatch"
               aria-multiline="true"
-              data-placeholder={askingAffiliatedStudents ? tr('Write your question for affiliated students...') : tr('Share syllabus teardowns, admissions advice, or research openings...')}
+              data-placeholder={askingAffiliatedStudents ? 'Write your question for affiliated students...' : 'Share syllabus teardowns, admissions advice, or research openings...'}
               onInput={(event) => updateEditor(event.currentTarget)}
               className="editor-content min-h-72 max-h-[32rem] overflow-y-auto bg-white px-4 py-3 text-[15px] leading-relaxed outline-none"
             />
           </div>
           <div className="flex items-center justify-between text-xs text-on-surface-variant">
-            <span>{t('compose.formattingIsAppliedAsYou', 'Formatting is applied as you write')}</span>
+            <span>Formatting is applied as you write</span>
             <span className={cx('font-semibold', bodyText.length > MAX * 0.9 && 'text-error')}>
               {bodyText.length.toLocaleString()} / {MAX.toLocaleString()} characters
             </span>
@@ -577,13 +559,13 @@ export default function ComposePage() {
               <Icon name="delete" /> Discard Draft
             </button>
             <button type="button" onClick={openSchedule} className="btn-outline">
-              <Icon name="schedule" /> {scheduledFor ? tr('Edit Schedule') : tr('Schedule')}
+              <Icon name="schedule" /> {scheduledFor ? 'Edit Schedule' : 'Schedule'}
             </button>
             <div className="flex-1" />
-            <button type="button" disabled={!dirty || Boolean(error) || saving} onClick={() => void save(true)} className="btn-outline">
-              {tr('Save as Private Draft')}
+            <button type="button" disabled={!dirty} onClick={() => showToast('Saved as private draft', 'save')} className="btn-outline">
+              Save as Private Draft
             </button>
-            <button type="button" disabled={Boolean(error) || saving} onClick={submit} className="btn-primary">
+            <button type="button" disabled={Boolean(error)} onClick={submit} className="btn-primary">
               <Icon name="send" /> Publish Dispatch
             </button>
           </div>
@@ -597,31 +579,31 @@ export default function ComposePage() {
 
       </div>
 
-      <Modal open={confirmDiscard} onClose={() => setConfirmDiscard(false)} label={tr('Discard draft')} width="max-w-sm">
+      <Modal open={confirmDiscard} onClose={() => setConfirmDiscard(false)} label="Discard draft" width="max-w-sm">
         <div className="p-6 text-center">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-error-container text-error">
             <Icon name="delete" />
           </span>
           <h2 className="mt-3 font-headline text-xl font-semibold text-primary">Discard Draft?</h2>
-          <p className="mt-1 text-sm text-on-surface-variant">{t('compose.areYouSureYouWant', 'Are you sure you want to discard your draft? All unsaved dispatch text will be cleared.')}</p>
+          <p className="mt-1 text-sm text-on-surface-variant">Are you sure you want to discard your draft? All unsaved dispatch text will be cleared.</p>
           <div className="mt-5 grid grid-cols-2 gap-2">
             <button type="button" className="btn-outline" onClick={() => setConfirmDiscard(false)}>
-              {tr('Continue Editing')}
+              Continue Editing
             </button>
             <button type="button" className="btn bg-error text-white hover:bg-error/90" onClick={() => navigate('/')}>
-              {tr('Discard')}
+              Discard
             </button>
           </div>
         </div>
       </Modal>
-      <Modal open={scheduleOpen} onClose={() => setScheduleOpen(false)} label={tr('Schedule post')} width="max-w-md">
+      <Modal open={scheduleOpen} onClose={() => setScheduleOpen(false)} label="Schedule post" width="max-w-md">
         <div className="space-y-4 p-6">
           <div>
-            <h2 className="font-headline text-xl font-semibold text-primary">{t('compose.schedulePost', 'Schedule post')}</h2>
-            <p className="mt-1 text-sm text-on-surface-variant">{t('compose.chooseAFutureDateAnd', 'Choose a future date and time for this post.')}</p>
+            <h2 className="font-headline text-xl font-semibold text-primary">Schedule post</h2>
+            <p className="mt-1 text-sm text-on-surface-variant">Choose a future date and time for this post.</p>
           </div>
           <label className="block text-sm font-semibold">
-            {tr('Date and time')}
+            Date and time
             <input
               type="datetime-local"
               value={scheduleAt}
@@ -631,37 +613,37 @@ export default function ComposePage() {
               className="input mt-1.5"
             />
           </label>
-          <p className="text-xs text-on-surface-variant">{t('compose.scheduledPostsPublishAutomatically', 'Your post will be published automatically at the selected time.')}</p>
+          <p className="text-xs text-on-surface-variant">This front-end-only schedule is saved in this composer and will not publish automatically.</p>
           {scheduleError && <p role="alert" className="text-sm font-medium text-error">{scheduleError}</p>}
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setScheduleOpen(false)} className="btn-outline">{t('compose.cancel', 'Cancel')}</button>
+            <button type="button" onClick={() => setScheduleOpen(false)} className="btn-outline">Cancel</button>
             <button type="button" onClick={saveSchedule} className="btn-primary">
               <Icon name="schedule" /> Save Schedule
             </button>
           </div>
         </div>
       </Modal>
-      <Modal open={partnershipModalOpen} onClose={() => setPartnershipModalOpen(false)} label={tr('Choose a competition')} width="max-w-md">
+      <Modal open={partnershipModalOpen} onClose={() => setPartnershipModalOpen(false)} label="Choose a competition" width="max-w-md">
         <div className="space-y-4 p-6">
           <div>
-            <h2 className="font-headline text-xl font-semibold text-primary">{tr('Find competition teammates')}</h2>
-            <p className="mt-1 text-sm text-on-surface-variant">{tr('Choose the competition or team event you want to assemble a team for.')}</p>
+            <h2 className="font-headline text-xl font-semibold text-primary">Find competition teammates</h2>
+            <p className="mt-1 text-sm text-on-surface-variant">Choose the competition or team event you want to assemble a team for.</p>
           </div>
           <label className="block text-sm font-semibold">
-            {tr('Competition or event')}
+            Competition or event
             <select
               value={draftPartnershipCompetition}
               onChange={(event) => setDraftPartnershipCompetition(event.target.value)}
               className="input mt-1.5"
             >
-              <option value="">{tr('Select a competition or event')}</option>
+              <option value="">Select a competition or event</option>
               {partnershipCompetitions.map((competition) => (
-                <option key={competition} value={competition}>{tr(competition)}</option>
+                <option key={competition} value={competition}>{competition}</option>
               ))}
             </select>
           </label>
           <div className="flex justify-end gap-2">
-            <button type="button" className="btn-outline" onClick={() => setPartnershipModalOpen(false)}>{tr('Cancel')}</button>
+            <button type="button" className="btn-outline" onClick={() => setPartnershipModalOpen(false)}>Cancel</button>
             <button
               type="button"
               className="btn-primary"
@@ -671,7 +653,7 @@ export default function ComposePage() {
                 setPartnershipModalOpen(false);
               }}
             >
-              {tr('Save partnership')}
+              Save partnership
             </button>
           </div>
         </div>

@@ -1,11 +1,9 @@
-import { useT, tr } from '../i18n';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import PostCard from '../components/PostCard';
 import { Avatar, Icon, Modal, SectionHeader, Tag, cx } from '../components/ui';
-import { useMentorDirectory, useMentorProfile } from '../catalogStore';
-import { api, errorMessage } from '../api';
+import { mentorDirectory, mentorProfilesById } from '../data/mentors';
 import type { MentorProfile, OfferedCourse, Review } from '../data/types';
 import { useApp } from '../store';
 
@@ -23,18 +21,20 @@ function Stars({ size = 16 }: { size?: number }) {
 
 function PostsTab({ profile }: { profile: MentorProfile }) {
   const [sort, setSort] = useState('newest');
-  const posts = [...profile.posts]
+  const platformPosts = useApp((state) => state.posts);
+  const posts = platformPosts
+    .filter((post) => post.author.id === profile.id)
     .sort((a, b) => (sort === 'engagement' ? b.votes - a.votes : sort === 'discussed' ? b.commentCount - a.commentCount : 0));
   return (
     <section className="card p-6">
       <SectionHeader
-        title={tr('Posts')}
+        title="Posts"
         subtitle={`${posts.length} ${posts.length === 1 ? 'post' : 'posts'} shared on Academix`}
         action={(
           <select value={sort} onChange={(event) => setSort(event.target.value)} className="input !w-auto !py-1.5 text-xs">
-            <option value="newest">{tr('Sort By: Newest First')}</option>
-            <option value="engagement">{tr('Highest Engagement')}</option>
-            <option value="discussed">{tr('Most Discussed')}</option>
+            <option value="newest">Sort By: Newest First</option>
+            <option value="engagement">Highest Engagement</option>
+            <option value="discussed">Most Discussed</option>
           </select>
         )}
       />
@@ -45,58 +45,42 @@ function PostsTab({ profile }: { profile: MentorProfile }) {
       ) : (
         <div className="mt-4 rounded-xl bg-surface-container-low p-6 text-center">
           <Icon name="dynamic_feed" className="text-secondary" />
-          <p className="mt-2 font-semibold text-primary">{tr('No posts yet')}</p>
-          <p className="mt-1 text-sm text-on-surface-variant">{tr('Posts this mentor shares on Academix will appear here.')}</p>
+          <p className="mt-2 font-semibold text-primary">No posts yet</p>
+          <p className="mt-1 text-sm text-on-surface-variant">Posts this mentor shares on Academix will appear here.</p>
         </div>
       )}
     </section>
   );
 }
 
-function OfferedCoursesTab({ profile, onChanged }: { profile: MentorProfile; onChanged: () => void }) {
+function OfferedCoursesTab({ profile }: { profile: MentorProfile }) {
   const courses = profile.offeredCourses ?? [];
   const showToast = useApp((state) => state.showToast);
-  const signedIn = useApp((state) => state.signedIn);
-  const setAuthOpen = useApp((state) => state.setAuthOpen);
-  const [courseApplications, setCourseApplications] = useState<Record<string, string>>(() =>
-    Object.fromEntries(courses.filter((course) => course.mySlot).map((course) => [course.title, course.mySlot!])));
+  const [courseApplications, setCourseApplications] = useState<Record<string, string>>({});
   const [selectedCourse, setSelectedCourse] = useState<OfferedCourse | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const closeEnrollment = () => {
     setSelectedCourse(null);
     setSelectedSlot(null);
   };
-  const confirmEnrollment = async () => {
+  const confirmEnrollment = () => {
     if (
       !selectedCourse ||
       !selectedSlot ||
       !selectedCourse.availableSlots.includes(selectedSlot) ||
       selectedCourse.enrolledCount >= selectedCourse.capacity
     ) return;
-    if (!signedIn) {
-      setAuthOpen(true);
-      return;
-    }
-    try {
-      await api(`/api/mentors/${encodeURIComponent(profile.id)}/courses/${selectedCourse.id}/enrollment`, {
-        method: 'POST',
-        body: { slot: selectedSlot },
-      });
-      setCourseApplications((current) => ({ ...current, [selectedCourse.title]: selectedSlot }));
-      showToast(tr('Application submitted for {p0} at {p1}', { p0: selectedCourse.title, p1: selectedSlot }), 'check');
-      closeEnrollment();
-      onChanged();
-    } catch (reason) {
-      showToast(errorMessage(reason, 'Unable to submit your application.'), 'error');
-    }
+    setCourseApplications((current) => ({ ...current, [selectedCourse.title]: selectedSlot }));
+    showToast(`Application submitted for ${selectedCourse.title} at ${selectedSlot}`, 'check');
+    closeEnrollment();
   };
   return (
     <>
       <section className="card p-6">
         <SectionHeader
-          title={tr('Offered Courses')}
+          title="Offered Courses"
           subtitle="Sample timetables and seat availability are shown in Baku time"
-          action={<Tag>{courses.length} {courses.length === 1 ? tr('Course') : tr('Courses')}</Tag>}
+          action={<Tag>{courses.length} {courses.length === 1 ? 'Course' : 'Courses'}</Tag>}
         />
         {courses.length ? (
           <div className="grid gap-3 md:grid-cols-2">
@@ -112,16 +96,16 @@ function OfferedCoursesTab({ profile, onChanged }: { profile: MentorProfile; onC
                   <h3 className="mt-2 font-semibold text-primary">{course.title}</h3>
                   <p className="mt-1 text-sm leading-relaxed text-on-surface-variant">{course.description}</p>
                   <div className="mt-3 rounded-lg bg-surface-container-low p-3">
-                    <p className="eyebrow">{tr('Timetable')}</p>
+                    <p className="eyebrow">Timetable</p>
                     <p className="mt-1 text-sm font-medium text-on-surface">
                       {course.availableSlots.length
-                        ? tr('{p0} available time {p1}', { p0: course.availableSlots.length, p1: course.availableSlots.length === 1 ? 'slot' : 'slots' })
-                        : tr('No available time slots')}
+                        ? `${course.availableSlots.length} available time ${course.availableSlots.length === 1 ? 'slot' : 'slots'}`
+                        : 'No available time slots'}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs text-on-surface-variant">{tr('{p0}/{p1} enrolled', { p0: course.enrolledCount, p1: course.capacity })}</span>
+                      <span className="text-xs text-on-surface-variant">{course.enrolledCount}/{course.capacity} enrolled</span>
                       <Tag tone={fullyBooked ? 'red' : 'green'} icon={fullyBooked ? 'event_busy' : 'event_available'}>
-                        {fullyBooked ? tr('Fully booked') : `${course.capacity - course.enrolledCount} seats available`}
+                        {fullyBooked ? 'Fully booked' : `${course.capacity - course.enrolledCount} seats available`}
                       </Tag>
                     </div>
                   </div>
@@ -139,10 +123,10 @@ function OfferedCoursesTab({ profile, onChanged }: { profile: MentorProfile; onC
                     )}
                   >
                     <Icon name={enrolled ? 'check' : fullyBooked ? 'event_busy' : 'school'} />
-                    {enrolled ? tr('Application Submitted') : fullyBooked ? tr('Fully Booked') : tr('Enroll')}
+                    {enrolled ? 'Application Submitted' : fullyBooked ? 'Fully Booked' : 'Enroll'}
                   </button>
                   {applicationSlot && (
-                    <p className="mt-2 text-xs text-on-surface-variant">{tr('Selected time: {p0}', { p0: applicationSlot })}</p>
+                    <p className="mt-2 text-xs text-on-surface-variant">Selected time: {applicationSlot}</p>
                   )}
                 </article>
               );
@@ -150,7 +134,7 @@ function OfferedCoursesTab({ profile, onChanged }: { profile: MentorProfile; onC
           </div>
         ) : (
           <p className="rounded-xl bg-surface-container-low p-5 text-sm text-on-surface-variant">
-            {tr('This mentor has not added any courses yet.')}
+            This mentor has not added any courses yet.
           </p>
         )}
       </section>
@@ -158,7 +142,7 @@ function OfferedCoursesTab({ profile, onChanged }: { profile: MentorProfile; onC
       <Modal
         open={selectedCourse !== null}
         onClose={closeEnrollment}
-        label={selectedCourse ? `Apply to ${selectedCourse.title}` : tr('Course application details')}
+        label={selectedCourse ? `Apply to ${selectedCourse.title}` : 'Course application details'}
         width="max-w-2xl"
       >
         {selectedCourse && (
@@ -166,11 +150,11 @@ function OfferedCoursesTab({ profile, onChanged }: { profile: MentorProfile; onC
             <div className="bg-primary-container px-6 py-5 text-white">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <Tag tone="blue" icon="school">{tr('Course application')}</Tag>
+                  <Tag tone="blue" icon="school">Course application</Tag>
                   <h2 className="mt-3 font-headline text-2xl font-semibold">{selectedCourse.title}</h2>
                   <p className="mt-2 text-sm leading-relaxed text-white/85">{selectedCourse.description}</p>
                 </div>
-                <button type="button" onClick={closeEnrollment} aria-label={tr('Close enrollment details')} className="rounded-full p-2 text-white/80 hover:bg-white/10 hover:text-white">
+                <button type="button" onClick={closeEnrollment} aria-label="Close enrollment details" className="rounded-full p-2 text-white/80 hover:bg-white/10 hover:text-white">
                   <Icon name="close" />
                 </button>
               </div>
@@ -178,12 +162,12 @@ function OfferedCoursesTab({ profile, onChanged }: { profile: MentorProfile; onC
             <div className="space-y-5 p-6">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl bg-surface-container-low p-4">
-                  <p className="eyebrow">{tr('Instructor')}</p>
+                  <p className="eyebrow">Instructor</p>
                   <p className="mt-1 font-semibold text-primary">{profile.name}</p>
                   <p className="text-sm text-on-surface-variant">{profile.headline}</p>
                 </div>
                 <div className="rounded-xl bg-surface-container-low p-4">
-                  <p className="eyebrow">{tr('Academic focus')}</p>
+                  <p className="eyebrow">Academic focus</p>
                   <p className="mt-1 font-semibold text-primary">{profile.degree}</p>
                   <p className="text-sm text-on-surface-variant">{profile.university ?? 'University not listed'}</p>
                 </div>
@@ -191,8 +175,8 @@ function OfferedCoursesTab({ profile, onChanged }: { profile: MentorProfile; onC
               <div className="rounded-xl border border-outline-variant/50 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h3 className="font-semibold text-primary">{tr('Choose an available time')}</h3>
-                    <p className="mt-1 text-xs text-on-surface-variant">{tr('Times are shown in Baku time. Your selection will be included with your application.')}</p>
+                    <h3 className="font-semibold text-primary">Choose an available time</h3>
+                    <p className="mt-1 text-xs text-on-surface-variant">Times are shown in Baku time. Your selection will be included with your application.</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <Tag
@@ -200,8 +184,8 @@ function OfferedCoursesTab({ profile, onChanged }: { profile: MentorProfile; onC
                       icon={selectedCourse.enrolledCount >= selectedCourse.capacity ? 'event_busy' : 'event_available'}
                     >
                       {selectedCourse.enrolledCount >= selectedCourse.capacity
-                        ? tr('Fully booked')
-                        : tr('{p0} seats available', { p0: selectedCourse.capacity - selectedCourse.enrolledCount })}
+                        ? 'Fully booked'
+                        : `${selectedCourse.capacity - selectedCourse.enrolledCount} seats available`}
                     </Tag>
                     <Icon name="calendar_month" className="text-secondary" />
                   </div>
@@ -210,7 +194,7 @@ function OfferedCoursesTab({ profile, onChanged }: { profile: MentorProfile; onC
                   {selectedCourse.enrolledCount}/{selectedCourse.capacity} enrolled
                 </p>
                 {selectedCourse.availableSlots.length ? (
-                  <div role="group" aria-label={tr('Available course times')} className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <div role="group" aria-label="Available course times" className="mt-3 grid gap-2 sm:grid-cols-2">
                     {selectedCourse.availableSlots.map((slot) => (
                       <button
                         key={slot}
@@ -231,13 +215,13 @@ function OfferedCoursesTab({ profile, onChanged }: { profile: MentorProfile; onC
                   </div>
                 ) : (
                   <p className="mt-3 rounded-lg bg-error-container p-3 text-sm text-on-error-container">
-                    {tr('This course has no available time slots and is fully booked.')}
+                    This course has no available time slots and is fully booked.
                   </p>
                 )}
               </div>
               {(profile.tags ?? []).length > 0 && (
                 <div>
-                  <h3 className="text-sm font-semibold text-primary">{tr('Related topics')}</h3>
+                  <h3 className="text-sm font-semibold text-primary">Related topics</h3>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {(profile.tags ?? []).map((tag) => <Tag key={tag} tone="blue">{tag}</Tag>)}
                   </div>
@@ -252,7 +236,7 @@ function OfferedCoursesTab({ profile, onChanged }: { profile: MentorProfile; onC
                 </p>
               </div>
               <div className="flex flex-col-reverse justify-end gap-2 sm:flex-row">
-                <button type="button" onClick={closeEnrollment} className="btn-outline justify-center">{tr('Cancel')}</button>
+                <button type="button" onClick={closeEnrollment} className="btn-outline justify-center">Cancel</button>
                 <button
                   type="button"
                   disabled={!selectedSlot || selectedCourse.enrolledCount >= selectedCourse.capacity}
@@ -264,8 +248,8 @@ function OfferedCoursesTab({ profile, onChanged }: { profile: MentorProfile; onC
                 >
                   <Icon name={selectedCourse.enrolledCount >= selectedCourse.capacity ? 'event_busy' : 'check'} />
                   {selectedCourse.enrolledCount >= selectedCourse.capacity
-                    ? tr('Fully Booked')
-                    : selectedSlot ? tr('Submit Application') : tr('Select a Time Slot')}
+                    ? 'Fully Booked'
+                    : selectedSlot ? 'Submit Application' : 'Select a Time Slot'}
                 </button>
               </div>
             </div>
@@ -277,7 +261,6 @@ function OfferedCoursesTab({ profile, onChanged }: { profile: MentorProfile; onC
 }
 
 function SimilarMentors({ profile }: { profile: MentorProfile }) {
-  const mentorDirectory = useMentorDirectory();
   const profileTags = profile.tags ?? [];
   const candidates = mentorDirectory
     .filter((mentor) => mentor.id !== profile.id)
@@ -298,8 +281,8 @@ function SimilarMentors({ profile }: { profile: MentorProfile }) {
     <section className="card p-5">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div>
-          <h2 className="font-headline text-xl font-semibold text-primary">{tr('Similar Mentors')}</h2>
-          <p className="mt-1 text-xs text-on-surface-variant">{tr('Related mentors to explore')}</p>
+          <h2 className="font-headline text-xl font-semibold text-primary">Similar Mentors</h2>
+          <p className="mt-1 text-xs text-on-surface-variant">Related mentors to explore</p>
         </div>
         <Tag>{candidates.length}</Tag>
       </div>
@@ -316,7 +299,7 @@ function SimilarMentors({ profile }: { profile: MentorProfile }) {
                 <span className="block truncate text-sm font-semibold text-primary group-hover:text-secondary">{mentor.name}</span>
                 <span className="mt-0.5 block truncate text-xs text-on-surface-variant">{mentor.major} · {mentor.university}</span>
                 {sharedTopics.length > 0 && (
-                  <span className="mt-1 block truncate text-xs text-secondary">{tr('Shared interests: {p0}', { p0: sharedTopics.slice(0, 2).join(', ') })}</span>
+                  <span className="mt-1 block truncate text-xs text-secondary">Shared interests: {sharedTopics.slice(0, 2).join(', ')}</span>
                 )}
                 <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-on-surface-variant">
                   <Icon name="star" fill className="!text-[14px] text-gold" /> {mentor.rating.toFixed(1)}
@@ -327,7 +310,7 @@ function SimilarMentors({ profile }: { profile: MentorProfile }) {
           ))}
         </div>
       ) : (
-        <p className="rounded-xl bg-surface-container-low p-4 text-sm text-on-surface-variant">{tr('No similar mentors are available yet.')}</p>
+        <p className="rounded-xl bg-surface-container-low p-4 text-sm text-on-surface-variant">No similar mentors are available yet.</p>
       )}
     </section>
   );
@@ -352,7 +335,7 @@ function ReviewCard({ review }: { review: Review }) {
       </div>
       <p className="mt-3 leading-relaxed text-on-surface">&ldquo;{review.text}&rdquo;</p>
       <div className="mt-3 flex items-center justify-between text-xs text-on-surface-variant">
-        <span>{tr('Reviewed on {p0}', { p0: review.date })}</span>
+        <span>Reviewed on {review.date}</span>
         <button type="button" onClick={() => setHelpful((v) => !v)} className={cx('flex items-center gap-1 font-semibold', helpful ? 'text-secondary' : '')}>
           <Icon name="thumb_up" fill={helpful} className="!text-[16px]" /> Helpful ({review.helpful + (helpful ? 1 : 0)})
         </button>
@@ -366,13 +349,13 @@ function FeedbackTab({ profile }: { profile: MentorProfile }) {
     <div className="space-y-4">
       <section className="card flex flex-col gap-6 p-6 sm:flex-row sm:items-center">
         <div className="text-center sm:w-48">
-          <p className="eyebrow">{tr('Scholar Rating Index')}</p>
+          <p className="eyebrow">Scholar Rating Index</p>
           <div className="mt-1 font-headline text-5xl font-bold text-primary">
             {profile.rating}
             <span className="text-lg text-on-surface-variant"> / 5.0</span>
           </div>
           <Stars />
-          <p className="mt-1 text-xs text-on-surface-variant">{tr('Based on {p0} Verified Student Reviews', { p0: profile.reviewCount })}</p>
+          <p className="mt-1 text-xs text-on-surface-variant">Based on {profile.reviewCount} Verified Student Reviews</p>
           <Tag tone="green" icon="thumb_up" className="mt-2">
             99% Recommendation Rate
           </Tag>
@@ -380,7 +363,7 @@ function FeedbackTab({ profile }: { profile: MentorProfile }) {
         <div className="flex-1 space-y-2">
           {profile.ratingBreakdown.map((f, i) => (
             <div key={i} className="flex items-center gap-3 text-sm">
-              <span className="w-14 text-on-surface-variant">{tr('{p0} Star', { p0: 5 - i })}</span>
+              <span className="w-14 text-on-surface-variant">{5 - i} Star</span>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-container-low">
                 <div className="h-full rounded-full bg-gold" style={{ width: `${f * 100}%` }} />
               </div>
@@ -391,15 +374,15 @@ function FeedbackTab({ profile }: { profile: MentorProfile }) {
       </section>
       <section>
         <SectionHeader
-          title={tr('Student comments')}
-          subtitle={tr(profile.reviews.length === 1 ? '{p0} written comment about {p1}' : '{p0} written comments about {p1}', { p0: profile.reviews.length, p1: profile.name })}
+          title="Student comments"
+          subtitle={`${profile.reviews.length} written ${profile.reviews.length === 1 ? 'comment' : 'comments'} about ${profile.name}`}
         />
         {profile.reviews.length ? (
           <div className="mt-3 space-y-4">
             {profile.reviews.map((review) => <ReviewCard key={`${review.name}-${review.date}`} review={review} />)}
           </div>
         ) : (
-          <div className="card mt-3 p-6 text-sm text-on-surface-variant">{tr('No written comments yet.')}</div>
+          <div className="card mt-3 p-6 text-sm text-on-surface-variant">No written comments yet.</div>
         )}
       </section>
     </div>
@@ -407,50 +390,30 @@ function FeedbackTab({ profile }: { profile: MentorProfile }) {
 }
 
 export default function MentorProfilePage() {
-  const t = useT();
   const { mentorId = 'maya' } = useParams();
   const navigate = useNavigate();
-  const { profile, reload } = useMentorProfile(mentorId);
+  const profile = mentorProfilesById[mentorId];
   const showToast = useApp((s) => s.showToast);
-  const signedIn = useApp((s) => s.signedIn);
-  const setAuthOpen = useApp((s) => s.setAuthOpen);
   const openMiniChatForPerson = useApp((s) => s.openMiniChatForPerson);
+  const platformPosts = useApp((s) => s.posts);
   const [tab, setTab] = useState<ProfileTab>('courses');
-  const following = Boolean(profile?.following);
-  const toggleFollow = async () => {
-    if (!profile) return;
-    if (!signedIn) {
-      setAuthOpen(true);
-      return;
-    }
-    try {
-      await api(`/api/mentors/${encodeURIComponent(profile.id)}/follow`, { method: 'POST' });
-      if (!following) showToast(tr('Following {p0}', { p0: profile.name }), 'person_add');
-      reload();
-    } catch (reason) {
-      showToast(errorMessage(reason, 'Unable to update follow status.'), 'error');
-    }
-  };
-
-  if (profile === undefined) {
-    return <div className="card p-10 text-center text-sm text-on-surface-variant" role="status">{t('mentorProfile.loading', 'Loading…')}</div>;
-  }
+  const [following, setFollowing] = useState(false);
 
   if (!profile) {
     return (
       <div className="mx-auto max-w-xl rounded-xl border border-outline-variant/50 bg-white p-8 text-center">
         <Icon name="person_off" className="!text-5xl text-outline-variant" />
-        <h1 className="mt-3 font-headline text-2xl font-semibold text-primary">{t('mentorProfile.mentorNotFound', 'Mentor not found')}</h1>
-        <p className="mt-2 text-sm text-on-surface-variant">{t('mentorProfile.weCouldNotFindThat', 'We could not find that mentor profile.')}</p>
-        <Link to="/mentors" className="btn-primary mt-5">{t('mentorProfile.backToMentors', 'Back to mentors')}</Link>
+        <h1 className="mt-3 font-headline text-2xl font-semibold text-primary">Mentor not found</h1>
+        <p className="mt-2 text-sm text-on-surface-variant">We could not find that mentor profile.</p>
+        <Link to="/mentors" className="btn-primary mt-5">Back to mentors</Link>
       </div>
     );
   }
 
   const tabs: { id: ProfileTab; label: string; icon: string; meta: string }[] = [
-    { id: 'courses', get label() { return tr('Offered Courses'); }, icon: 'school', meta: String(profile.offeredCourses?.length ?? 0) },
-    { id: 'posts', get label() { return tr('Posts'); }, icon: 'dynamic_feed', meta: String(profile.posts.length) },
-    { id: 'feedback', get label() { return tr('Feedback'); }, icon: 'star', meta: String(profile.rating) },
+    { id: 'courses', label: 'Offered Courses', icon: 'school', meta: String(profile.offeredCourses?.length ?? 0) },
+    { id: 'posts', label: 'Posts', icon: 'dynamic_feed', meta: String(platformPosts.filter((post) => post.author.id === profile.id).length) },
+    { id: 'feedback', label: 'Feedback', icon: 'star', meta: String(profile.rating) },
   ];
 
   return (
@@ -475,8 +438,8 @@ export default function MentorProfilePage() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-headline text-3xl font-bold text-primary">{profile.name}</h1>
-              <Tag tone="blue" icon="school">{t('mentorProfile.institutionVerified', 'Institution Verified')}</Tag>
-              <Tag tone="gold" icon="workspace_premium">{t('mentorProfile.goldPeerMentor', 'Gold Peer Mentor')}</Tag>
+              <Tag tone="blue" icon="school">Institution Verified</Tag>
+              <Tag tone="gold" icon="workspace_premium">Gold Peer Mentor</Tag>
               {(profile.tags ?? []).slice(0, 2).map((tag) => <Tag key={tag} tone="green">{tag}</Tag>)}
             </div>
             <p className="mt-1 font-semibold text-secondary">{profile.classOf}</p>
@@ -491,31 +454,30 @@ export default function MentorProfilePage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-outline" onClick={() => showToast(tr('Profile link copied'), 'link')}>
+            <button type="button" className="btn-outline" onClick={() => showToast('Profile link copied', 'link')}>
               <Icon name="share" /> Share
             </button>
             <button
               type="button"
               className={following ? 'btn-outline' : 'btn-primary'}
-              onClick={() => void toggleFollow()}
+              onClick={() => {
+                setFollowing((v) => !v);
+                if (!following) showToast(`Following ${profile.name}`, 'person_add');
+              }}
             >
-              <Icon name={following ? 'check' : 'person_add'} /> {following ? tr('Following') : tr('Follow Updates')}
+              <Icon name={following ? 'check' : 'person_add'} /> {following ? 'Following' : 'Follow Updates'}
             </button>
             <button
               type="button"
               className="btn-outline"
               onClick={() => {
-                if (!profile.userId) {
-                  showToast(tr('This mentor does not have an Academix inbox yet. Ask a question instead.'), 'info');
-                  return;
-                }
                 const conversationId = openMiniChatForPerson({
-                  id: profile.userId,
+                  id: profile.id,
                   name: profile.name,
                   subtitle: profile.headline,
                   ...(profile.avatar ? { avatar: profile.avatar } : {}),
                 });
-                if (conversationId) navigate(`/inbox/${conversationId}`);
+                navigate(`/inbox/${conversationId}`);
               }}
             >
               <Icon name="mail" /> Message
@@ -551,7 +513,7 @@ export default function MentorProfilePage() {
               </button>
             ))}
           </nav>
-          {tab === 'courses' && <OfferedCoursesTab key={JSON.stringify(profile.offeredCourses)} profile={profile} onChanged={reload} />}
+          {tab === 'courses' && <OfferedCoursesTab profile={profile} />}
           {tab === 'posts' && <PostsTab profile={profile} />}
           {tab === 'feedback' && <FeedbackTab profile={profile} />}
         </div>
@@ -559,14 +521,14 @@ export default function MentorProfilePage() {
           <div className="space-y-4 lg:sticky lg:top-24">
             <SimilarMentors profile={profile} />
             <div className="card p-5 text-sm">
-              <p className="eyebrow">{t('mentorProfile.researchFocus', 'Research Focus')}</p>
+              <p className="eyebrow">Research Focus</p>
               <p className="mt-1 font-semibold">{profile.degree}</p>
-              <p className="eyebrow mt-3">{t('mentorProfile.university', 'University')}</p>
+              <p className="eyebrow mt-3">University</p>
               <p className="mt-1 font-semibold">{profile.university ?? 'University not listed'}</p>
-              <p className="eyebrow mt-3">{t('mentorProfile.communityStanding', 'Community Standing')}</p>
+              <p className="eyebrow mt-3">Community Standing</p>
               <p className="mt-1 flex items-center gap-1 font-semibold">
                 {profile.rating} <Icon name="star" fill className="!text-[16px] text-gold" />
-                <span className="font-normal text-on-surface-variant">{tr('({p0} verified)', { p0: profile.reviewCount })}</span>
+                <span className="font-normal text-on-surface-variant">({profile.reviewCount} verified)</span>
               </p>
             </div>
           </div>

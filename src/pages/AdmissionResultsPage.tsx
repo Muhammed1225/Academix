@@ -1,4 +1,3 @@
-import { tr } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
@@ -75,10 +74,10 @@ export default function AdmissionResultsPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="eyebrow text-secondary">{tr('Admission planner')}</p>
-          <h1 className="mt-1 font-headline text-3xl font-semibold text-primary">{tr('University admission results')}</h1>
+          <p className="eyebrow text-secondary">Admission planner</p>
+          <h1 className="mt-1 font-headline text-3xl font-semibold text-primary">University admission results</h1>
           <p className="mt-2 max-w-3xl text-on-surface-variant">
-            {request ? titleForRequest(request) : tr('Your submitted examination details and comparisons will appear here.')}
+            {request ? titleForRequest(request) : 'Your submitted examination details and comparisons will appear here.'}
           </p>
         </div>
         <button type="button" onClick={returnToCalculator} className="btn-outline shrink-0">
@@ -89,11 +88,11 @@ export default function AdmissionResultsPage() {
       {request ? (
         <>
           <section className="card p-5 sm:p-6" aria-labelledby="score-summary-heading">
-            <h2 id="score-summary-heading" className="font-semibold text-primary">{tr('Your examination summary')}</h2>
+            <h2 id="score-summary-heading" className="font-semibold text-primary">Your examination summary</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              <SummaryTile label={tr('Profession group')} value={request.professionGroup} />
-              <SummaryTile label={tr('Graduation exam')} value={`${request.graduationExamScore} / 300`} />
-              <SummaryTile label={tr('Admission exam')} value={`${request.admissionExamScore} / 400`} />
+              <SummaryTile label="Profession group" value={request.professionGroup} />
+              <SummaryTile label="Graduation exam" value={`${request.graduationExamScore} / 300`} />
+              <SummaryTile label="Admission exam" value={`${request.admissionExamScore} / 400`} />
             </div>
             {(request.university || request.profession) && (
               <p className="mt-4 text-sm text-on-surface-variant">
@@ -111,28 +110,28 @@ export default function AdmissionResultsPage() {
                 <h2 id="programme-results-heading" className="font-headline text-xl font-semibold text-primary">
                   {titleForRequest(request)}
                 </h2>
-                <p className="mt-1 text-sm text-on-surface-variant">{tr('Comparisons are based on verified admissions data when connected.')}</p>
+                <p className="mt-1 text-sm text-on-surface-variant">Comparisons are based on verified admissions data when connected.</p>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <label>
-                  <span className="sr-only">{tr('Filter programmes')}</span>
+                  <span className="sr-only">Filter programmes</span>
                   <input
                     value={filter}
                     onChange={(event) => setFilter(event.target.value)}
-                    placeholder={tr('Filter results')}
+                    placeholder="Filter results"
                     className="input !py-2 text-sm"
                   />
                 </label>
                 <label>
-                  <span className="sr-only">{tr('Sort programmes')}</span>
+                  <span className="sr-only">Sort programmes</span>
                   <select
                     value={sortOrder}
                     onChange={(event) => setSortOrder(event.target.value as SortOrder)}
                     className="input !py-2 text-sm"
                   >
-                    <option value="probability-desc">{tr('Sort by chance')}</option>
-                    <option value="university">{tr('Sort by university')}</option>
-                    <option value="profession">{tr('Sort by profession')}</option>
+                    <option value="probability-desc">Sort by chance</option>
+                    <option value="university">Sort by university</option>
+                    <option value="profession">Sort by profession</option>
                   </select>
                 </label>
               </div>
@@ -141,7 +140,7 @@ export default function AdmissionResultsPage() {
             {loading ? (
               <div role="status" className="card p-8 text-center text-sm text-on-surface-variant">
                 <Icon name="progress_activity" className="animate-spin text-secondary" />
-                <p className="mt-2">{tr('Loading admission comparisons…')}</p>
+                <p className="mt-2">Loading admission comparisons…</p>
               </div>
             ) : error ? (
               <div role="alert" className="card p-6 text-center text-sm text-error">{error}</div>
@@ -157,7 +156,7 @@ export default function AdmissionResultsPage() {
                       && Number.isFinite(program.estimatedProbability)
                       && program.estimatedProbability >= 0
                       && program.estimatedProbability <= 100 && (
-                      <p className="mt-4 text-2xl font-bold text-secondary">{program.estimatedProbability}% <span className="text-sm font-medium">{tr('estimated chance')}</span></p>
+                      <p className="mt-4 text-2xl font-bold text-secondary">{program.estimatedProbability}% <span className="text-sm font-medium">estimated chance</span></p>
                     )}
                     {program.historicalAdmissionScore
                       && Number.isInteger(program.historicalAdmissionScore.year)
@@ -173,7 +172,7 @@ export default function AdmissionResultsPage() {
                       && !(program.historicalAdmissionScore
                         && Number.isInteger(program.historicalAdmissionScore.year)
                         && program.historicalAdmissionScore.score >= 0) && (
-                      <p className="mt-3 text-sm text-on-surface-variant">{tr('No admission score information is available.')}</p>
+                      <p className="mt-3 text-sm text-on-surface-variant">No admission score information is available.</p>
                     )}
                   </article>
                 ))}
@@ -185,14 +184,14 @@ export default function AdmissionResultsPage() {
                     <Icon name="query_stats" />
                   </span>
                   <h3 className="mt-4 font-semibold text-primary">
-                    {result ? tr('No matching programmes found') : tr('Admission predictions are not connected yet')}
+                    {result ? 'No matching programmes found' : 'Admission predictions are not connected yet'}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-on-surface-variant">
                     {result
-                      ? tr('Try adjusting your search or exam selections.')
-                      : tr('Your scores are ready, but reliable admission probabilities and historical cutoffs will appear once the prediction algorithm and verified admissions data are integrated. No chance estimates are shown until then.')}
+                      ? 'Try adjusting your search or exam selections.'
+                      : 'Your scores are ready, but reliable admission probabilities and historical cutoffs will appear once the prediction algorithm and verified admissions data are integrated. No chance estimates are shown until then.'}
                   </p>
-                  {!result && <p className="mt-3 text-xs text-on-surface-variant">{tr('No estimates or admission thresholds have been fabricated.')}</p>}
+                  {!result && <p className="mt-3 text-xs text-on-surface-variant">No estimates or admission thresholds have been fabricated.</p>}
                 </div>
               </div>
             )}
@@ -200,9 +199,9 @@ export default function AdmissionResultsPage() {
         </>
       ) : (
         <section className="card p-8 text-center">
-          <h2 className="font-semibold text-primary">{tr('Calculator details unavailable')}</h2>
-          <p className="mt-2 text-sm text-on-surface-variant">{tr('Return to the university page to enter your profession group and exam scores.')}</p>
-          <button type="button" onClick={returnToCalculator} className="btn-primary mt-4">{tr('Open calculator')} <Icon name="arrow_forward" /></button>
+          <h2 className="font-semibold text-primary">Calculator details unavailable</h2>
+          <p className="mt-2 text-sm text-on-surface-variant">Return to the university page to enter your profession group and exam scores.</p>
+          <button type="button" onClick={returnToCalculator} className="btn-primary mt-4">Open calculator <Icon name="arrow_forward" /></button>
         </section>
       )}
     </div>

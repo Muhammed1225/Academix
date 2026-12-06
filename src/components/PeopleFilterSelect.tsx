@@ -1,4 +1,3 @@
-import { tr } from '../i18n';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 import { Icon, cx } from './ui';
@@ -101,7 +100,7 @@ export default function PeopleFilterSelect({
       {open && (
         <div className="absolute z-30 mt-2 w-full min-w-[min(20rem,90vw)] rounded-xl border border-outline-variant bg-white p-2 shadow-float">
           {searchable && <>
-            <label htmlFor={`${id}-search`} className="sr-only">{tr('Search {p0}', { p0: label.toLocaleLowerCase() })}</label>
+            <label htmlFor={`${id}-search`} className="sr-only">Search {label.toLocaleLowerCase()}</label>
             <input
               ref={searchInput}
               id={`${id}-search`}
@@ -118,10 +117,10 @@ export default function PeopleFilterSelect({
               className="input !py-2 text-sm"
             />
           </>}
-          {selected.length >= maxSelections && <p className="px-3 pt-1 text-xs text-on-surface-variant">{tr('Select up to {p0} {p1}s.', { p0: maxSelections, p1: label.toLocaleLowerCase() })}</p>}
+          {selected.length >= maxSelections && <p className="px-3 pt-1 text-xs text-on-surface-variant">Select up to {maxSelections} {label.toLocaleLowerCase()}s.</p>}
           <div id={`${id}-options`} role="listbox" aria-label={label} aria-multiselectable="true" className="mt-2 max-h-60 overflow-y-auto">
             {!filtered.length ? (
-              <p className="px-3 py-4 text-center text-sm text-on-surface-variant">{tr('No matches found.')}</p>
+              <p className="px-3 py-4 text-center text-sm text-on-surface-variant">No matches found.</p>
             ) : grouped.map(([category, entries]) => (
               <div key={category || 'all'} role="group" aria-label={category || label}>
                 {category && <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">{category}</p>}
@@ -159,7 +158,7 @@ export default function PeopleFilterSelect({
             ))}
           </div>
           <div className="flex justify-end border-t border-outline-variant/50 px-1 pt-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost !h-8 !px-3 text-xs">{tr('Done')}</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost !h-8 !px-3 text-xs">Done</button>
           </div>
         </div>
       )}
