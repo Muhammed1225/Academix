@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
-import { Icon, MetricTile } from '../components/ui';
+import { Avatar, Icon, MetricTile } from '../components/ui';
 import UniversityAdmissionCalculator from '../components/UniversityAdmissionCalculator';
 import { isAdmissionPredictionRequest } from '../data/admission';
 import { colleges } from '../data/mock';
@@ -10,6 +10,23 @@ import type { College } from '../data/types';
 import { useApp } from '../store';
 
 const normalizeName = (name: string) => name.replace(/\s*\([^)]*\)/g, '').trim().toLocaleLowerCase('en');
+
+function postAgeInHours(timeAgo: string) {
+  const age = timeAgo.trim().toLocaleLowerCase('en');
+  if (age === 'just now' || age === 'now') return 0;
+  if (age === 'today') return 24;
+  if (age === 'yesterday') return 48;
+
+  const match = age.match(/^(\d+)\s*(minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w)(?:\s+ago)?$/);
+  if (!match) return undefined;
+
+  const amount = Number(match[1]);
+  const unit = match[2];
+  if (unit.startsWith('m')) return amount / 60;
+  if (unit.startsWith('h')) return amount;
+  if (unit.startsWith('d')) return amount * 24;
+  return amount * 7 * 24;
+}
 
 function collegeForUniversity(university: string) {
   const normalizedName = normalizeName(university);
@@ -74,13 +91,41 @@ function UniversityCard({ university, college }: { university: string; college?:
 
 function UniversitySections({ university, college }: { university: string; college?: College }) {
   const posts = useApp((state) => state.posts);
-  const majors = college?.majors.slice(0, 4) ?? [];
+  const majors = college?.majors.slice(0, 3) ?? [];
   const relatedPosts = posts.filter((post) => college && post.universityId === college.id);
-  const photos = [
-    ...(college ? [{ src: college.heroImage, alt: `${university} campus` }] : []),
-    ...relatedPosts.flatMap((post) => post.image ? [{ src: post.image.src, alt: post.title ?? `${university} community photo` }] : []),
-  ];
+  const popularPosts = relatedPosts
+    .filter((post) => {
+      const age = postAgeInHours(post.timeAgo);
+      return age !== undefined && age <= 7 * 24;
+    })
+    .sort((a, b) => (b.likes + b.commentCount) - (a.likes + a.commentCount))
+    .slice(0, 3);
+  const popularStudents = (college?.mentors ?? [])
+    .filter((mentor) => mentor.role === 'scholar')
+    .sort((a, b) => b.reviews - a.reviews || b.rating - a.rating)
+    .slice(0, 3);
   const sections = [
+    {
+      id: 'popular',
+      href: college ? `/colleges/${college.id}#news` : undefined,
+      emoji: '🔥',
+      title: 'Popular this week',
+      content: popularPosts.length ? (
+        <ul className="space-y-1.5">
+          {popularPosts.map((post) => (
+            <li key={post.id} className="rounded-lg bg-surface-container-low px-2.5 py-2">
+              <span className="block line-clamp-2 text-[13px] font-semibold text-primary">{post.title ?? 'University community post'}</span>
+              <span className="mt-1 block line-clamp-2 text-[11px] text-on-surface-variant">{post.body}</span>
+              <span className="mt-1 flex items-center gap-1 text-[10px] text-on-surface-variant">
+                <Icon name="thumb_up" className="!text-[13px]" /> {post.likes}
+                <span aria-hidden="true">·</span> {post.commentCount} comments
+                <span aria-hidden="true">·</span> {post.timeAgo}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-sm text-on-surface-variant">No posts about {university} in the past week yet.</p>,
+    },
     {
       id: 'majors',
       href: college ? `/colleges/${college.id}/majors` : undefined,
@@ -115,40 +160,34 @@ function UniversitySections({ university, college }: { university: string; colle
       ) : <p className="text-sm text-on-surface-variant">Major information for {university} is not available yet.</p>,
     },
     {
-      id: 'news',
-      href: college ? `/colleges/${college.id}#news` : undefined,
-      emoji: '📰',
-      title: 'News',
-      content: relatedPosts.length ? (
-        <ul className="space-y-1.5">
-          {relatedPosts.slice(0, 3).map((post) => (
-            <li key={post.id} className="rounded-lg bg-surface-container-low px-2.5 py-1.5">
-              <span className="block text-sm font-semibold text-primary">{post.title ?? 'University community update'}</span>
-              <span className="mt-1 line-clamp-2 block text-xs text-on-surface-variant">{post.body}</span>
+      id: 'students',
+      href: college ? `/colleges/${college.id}#mentors` : undefined,
+      emoji: '🌟',
+      title: 'Popular students & alumni',
+      content: popularStudents.length ? (
+        <ul className="space-y-2">
+          {popularStudents.map((mentor) => (
+            <li key={mentor.id} className="flex items-center gap-2 rounded-lg bg-surface-container-low p-2">
+              <Avatar src={mentor.avatar} name={mentor.name} size={40} rounded="rounded-full" verified />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-semibold text-primary">{mentor.name}</span>
+                <span className="block truncate text-[11px] text-on-surface-variant">{mentor.program}</span>
+                <span className="flex items-center gap-1 text-[10px] text-on-surface-variant">
+                  <Icon name="star" fill className="!text-[13px] text-secondary" />
+                  {mentor.rating.toFixed(1)} · {mentor.reviews} reviews
+                </span>
+              </span>
             </li>
           ))}
         </ul>
-      ) : <p className="text-sm text-on-surface-variant">No news has been shared about {university} yet.</p>,
-    },
-    {
-      id: 'gallery',
-      href: college ? `/colleges/${college.id}#gallery` : undefined,
-      emoji: '📸',
-      title: 'Gallery',
-      content: photos.length ? (
-        <div className="grid grid-cols-2 gap-1.5">
-          {photos.slice(0, 4).map((photo, index) => (
-            <img key={`${photo.src}-${index}`} src={photo.src} alt={photo.alt} className="h-20 w-full rounded-lg object-cover" />
-          ))}
-        </div>
-      ) : <p className="text-sm text-on-surface-variant">Photos from {university} are not available yet.</p>,
+      ) : <p className="text-sm text-on-surface-variant">No student or alumni profiles are available for {university} yet.</p>,
     },
   ];
 
   return (
     <div className="grid auto-rows-fr gap-3 sm:grid-cols-2">
       {sections.map((section) => {
-        const className = `card flex min-h-[288px] min-w-0 flex-col p-3 ${section.id === 'majors' ? 'sm:row-span-2' : ''} ${section.href ? 'transition hover:border-secondary/40 hover:shadow-float focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary' : ''}`;
+        const className = `card flex min-h-[288px] min-w-0 flex-col p-3 ${section.id === 'popular' ? 'sm:row-span-2' : ''} ${section.href ? 'transition hover:border-secondary/40 hover:shadow-float focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary' : ''}`;
         const content = (
           <>
             <h3 className="mb-1.5 flex items-center gap-2 font-headline text-base font-semibold text-primary">

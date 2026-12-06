@@ -432,8 +432,10 @@ const csMajor: Major = {
   name: 'B.S. in Computer Science',
   school: 'School of Computer Science',
   category: 'Computer Science & AI',
+  azAdmissionGroup: 'I',
   salary: '$138.5k',
   acceptance: '4.2%',
+  allocatedSeats: 210,
   dimStyleIllustrativeScores: [
     { year: 2023, points: 685 },
     { year: 2024, points: 690 },
@@ -520,6 +522,7 @@ const otherMajors: Major[] = [
     name: 'B.S. in Electrical & Computer Eng.',
     school: 'College of Engineering (CIT)',
     category: 'Engineering & Robotics',
+    azAdmissionGroup: 'I',
     salary: '$126.0k',
     acceptance: '6.8%',
     dimStyleIllustrativeScores: [
@@ -535,6 +538,7 @@ const otherMajors: Major[] = [
     name: 'B.S. in Artificial Intelligence',
     school: 'School of Computer Science',
     category: 'Computer Science & AI',
+    azAdmissionGroup: 'I',
     salary: '$142.0k',
     acceptance: '3.9%',
     dimStyleIllustrativeScores: [
@@ -550,6 +554,7 @@ const otherMajors: Major[] = [
     name: 'B.S. in Information Systems',
     school: 'Interdisciplinary IS Program',
     category: 'Business & Info Systems',
+    azAdmissionGroup: 'II',
     salary: '$115.0k',
     acceptance: '11.4%',
     dimStyleIllustrativeScores: [
@@ -565,6 +570,7 @@ const otherMajors: Major[] = [
     name: 'B.S. in Computational Bio',
     school: 'Ray & Stephanie Lane Center',
     category: 'Natural Sciences',
+    azAdmissionGroup: 'IV',
     salary: '$121.0k',
     acceptance: '7.1%',
     dimStyleIllustrativeScores: [

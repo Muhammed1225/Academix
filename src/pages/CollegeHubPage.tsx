@@ -11,7 +11,7 @@ import bhosInfo from '../../data/bhosinfo.txt?raw';
 import type { College, Post } from '../data/types';
 import { useApp } from '../store';
 
-type HubTab = 'overview' | 'insights' | 'qa';
+type HubTab = 'overview' | 'insights' | 'qa' | 'gallery';
 
 function DiscussionsSection({ college }: { college: College }) {
   return (
@@ -52,107 +52,94 @@ function PopularMajorsSection({ college }: { college: College }) {
   const majors = college.majors.slice(0, 3);
 
   return (
-    <section id="majors" className="card p-6 scroll-mt-24">
-      <SectionHeader
-        title={`Popular Majors at ${college.shortName}`}
-        subtitle="Explore standout programs at this university."
-        icon="school"
-        action={
-          <Link to={`/colleges/${college.id}/majors`} className="text-sm font-semibold text-secondary hover:underline">
-            View all majors
-          </Link>
-        }
-      />
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {majors.map((major) => (
-          <Link
-            key={major.id}
-            to={`/colleges/${college.id}/majors/${major.id}`}
-            className="group rounded-xl border border-outline-variant/50 p-4 transition hover:border-secondary/50 hover:bg-surface-container-low"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="font-semibold text-primary group-hover:text-secondary">{major.name}</div>
-              <Icon name="arrow_outward" className="shrink-0 text-outline group-hover:text-secondary" />
-            </div>
-            <div className="mt-1 text-xs font-medium text-secondary">{major.category}</div>
-            <p className="mt-2 text-sm leading-relaxed text-on-surface-variant">{major.summary}</p>
-          </Link>
-        ))}
+    <section id="majors" className="card scroll-mt-24 p-3">
+      <div className="mb-1.5 flex items-center gap-2">
+        <span aria-hidden="true" className="text-xl">🎓</span>
+        <h2 className="flex-1 font-headline text-base font-semibold text-primary">Majors</h2>
+        <Link to={`/colleges/${college.id}/majors`} aria-label={`View all ${college.shortName} majors`} className="text-secondary">
+          <Icon name="arrow_forward" />
+        </Link>
+      </div>
+      <div className="space-y-1.5">
+        {majors.map((major) => {
+          const scores = [...(major.dimStyleIllustrativeScores ?? [])].sort((a, b) => a.year - b.year);
+          const latest = scores[scores.length - 1];
+          const previous = scores.length > 1 ? scores[scores.length - 2] : latest;
+          const projected = latest
+            ? Math.max(0, Math.min(700, latest.points + (latest.points - (previous?.points ?? latest.points))))
+            : undefined;
+
+          return (
+            <Link
+              key={major.id}
+              to={`/colleges/${college.id}/majors/${major.id}`}
+              className="block rounded-lg bg-surface-container-low px-2.5 py-1.5 transition hover:bg-surface-container"
+            >
+              <span className="block truncate text-[13px] font-semibold text-primary">{major.name}</span>
+              <span className="block text-[11px] text-on-surface-variant">{major.category}</span>
+              {latest && projected !== undefined ? (
+                <div className="mt-1 grid grid-cols-2 gap-1.5 text-[11px]">
+                  <span className="text-on-surface-variant">{latest.year} past: <strong className="text-primary">{latest.points}</strong></span>
+                  <span className="text-secondary">{latest.year + 1} projected: <strong>{projected}</strong></span>
+                </div>
+              ) : <span className="mt-1 block text-[11px] text-on-surface-variant">Point requirements unavailable</span>}
+            </Link>
+          );
+        })}
+        <p className="pt-1 text-[10px] leading-relaxed text-on-surface-variant">
+          Illustrative DIM-scale estimates out of 700, not official university cutoffs. Projections extend the most recent year-to-year trend.
+        </p>
       </div>
     </section>
   );
 }
 
-function Sidebar({ college, onViewInsights }: { college: College; onViewInsights: () => void }) {
+function Sidebar({ college }: { college: College }) {
+  const popularMembers = college.mentors
+    .filter((mentor) => mentor.role === 'scholar' || mentor.role === 'faculty')
+    .sort((a, b) => b.reviews - a.reviews || b.rating - a.rating)
+    .slice(0, 3);
+
   return (
     <div className="space-y-4">
-      <div className="card p-5">
-        <SectionHeader
-          title="Acceptance Requirements"
-          icon="rule"
-          action={
-            <button type="button" onClick={onViewInsights} className="text-right text-xs font-semibold text-secondary hover:underline">
-              Admission insights
-            </button>
-          }
-        />
-        <p className="mb-3 text-xs leading-relaxed text-on-surface-variant">
-          Illustrative DIM-scale estimates out of 700, not official university cutoffs.
-        </p>
-        <div className="space-y-3">
-          {college.majors.map((major) => (
-            <Link
-              key={major.id}
-              to={`/colleges/${college.id}/majors/${major.id}`}
-              className="block rounded-lg bg-surface-container-low p-3 transition hover:bg-surface-container"
-            >
-              <div className="font-semibold text-primary hover:text-secondary">{major.name}</div>
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                {major.dimStyleIllustrativeScores?.map(({ year, points }) => (
-                  <div key={year} className="text-center">
-                    <div className="text-[11px] text-on-surface-variant">{year}</div>
-                    <div className="font-headline text-lg font-semibold text-secondary">{points}</div>
-                  </div>
-                ))}
-              </div>
-            </Link>
-          ))}
-        </div>
-      </div>
-
+      {college.majors.length > 0 && <PopularMajorsSection college={college} />}
       <div id="mentors" className="card scroll-mt-24 p-5">
-        <SectionHeader title="Mentors" subtitle="Connect with students and alumni from the university network." icon="group" />
+        <SectionHeader
+          title="Popular University Members"
+          subtitle="Top-reviewed students, alumni, and faculty."
+          icon="groups"
+        />
         <div className="mt-2 divide-y divide-outline-variant/40">
-          {college.mentors.slice(0, 3).map((mentor) => (
+          {popularMembers.length ? popularMembers.map((mentor) => (
             <SuggestedConnection key={mentor.id} mentor={mentor} />
-          ))}
+          )) : (
+            <p className="py-3 text-sm text-on-surface-variant">No student, alumni, or faculty profiles are available yet.</p>
+          )}
         </div>
         <Link
           to={`/connections?university=${encodeURIComponent(universityOptionId(college.name))}&universities=${encodeURIComponent(universityOptionId(college.name))}`}
           className="mt-3 flex items-center justify-center gap-1 border-t border-outline-variant/40 pt-3 text-sm font-semibold text-secondary hover:underline"
         >
-          Connect with more {college.shortName} people <Icon name="arrow_forward" className="!text-[18px]" />
+          Browse more {college.shortName} people <Icon name="arrow_forward" className="!text-[18px]" />
         </Link>
       </div>
-
     </div>
   );
 }
 
 function UniversityNewsSection({ college, posts }: { college: College; posts: Post[] }) {
-  const relatedPosts = posts.filter((post) => post.universityId === college.id).slice(0, 3);
+  const officialPosts = posts
+    .filter((post) => post.universityId === college.id && post.authorType === 'Faculty Representative')
+    .slice(0, 3);
 
   return (
     <section id="news" className="card scroll-mt-24 p-6">
-      <SectionHeader title={`${college.shortName} News`} subtitle="Updates and dispatches connected to this university." icon="feed" />
-      {relatedPosts.length ? (
-        <div className="space-y-4">{relatedPosts.map((post) => <PostCard key={post.id} post={post} interactive={false} />)}</div>
+      <SectionHeader title={`${college.shortName} Official Posts`} subtitle="Announcements from university representatives." icon="feed" />
+      {officialPosts.length ? (
+        <div className="space-y-4">{officialPosts.map((post) => <PostCard key={post.id} post={post} interactive={false} />)}</div>
       ) : (
         <div className="rounded-xl bg-surface-container-low p-4">
-          <p className="text-sm text-on-surface-variant">No university news has been shared yet.</p>
-          <Link to={`/compose?university=${encodeURIComponent(college.id)}`} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-secondary hover:underline">
-            Share a university update <Icon name="arrow_forward" className="!text-[17px]" />
-          </Link>
+          <p className="text-sm text-on-surface-variant">No official posts from {college.name} have been shared yet.</p>
         </div>
       )}
     </section>
@@ -182,6 +169,7 @@ function UniversityGallerySection({ college, posts }: { college: College; posts:
 
 function SuggestedConnection({ mentor }: { mentor: College['mentors'][number] }) {
   const showToast = useApp((s) => s.showToast);
+  const memberType = mentor.role === 'faculty' ? 'Faculty' : 'Student / Alumni';
 
   return (
     <div className="flex items-center gap-3 py-3 first:pt-1">
@@ -189,7 +177,10 @@ function SuggestedConnection({ mentor }: { mentor: College['mentors'][number] })
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-semibold text-primary">{mentor.name}</div>
         <div className="truncate text-xs text-on-surface-variant">{mentor.program}</div>
-        <Tag tone="blue" className="mt-1">{mentor.tags[0]}</Tag>
+        <div className="mt-1 flex items-center gap-1 text-[11px] text-on-surface-variant">
+          <Icon name="star" fill className="!text-[14px] text-secondary" />
+          {mentor.rating.toFixed(1)} · {mentor.reviews} reviews · {memberType}
+        </div>
       </div>
       <button
         type="button"
@@ -251,6 +242,7 @@ export default function CollegeHubPage() {
     { id: 'overview', label: 'Overview' },
     { id: 'majors', label: 'Majors Directory', count: college.majorCount },
     { id: 'insights', label: 'Admissions Insights' },
+    { id: 'gallery', label: 'Gallery' },
     { id: 'qa', label: 'Q&A Board', count: college.questionCount },
   ];
   const about = college.shortName.toLocaleUpperCase('en') === 'BHOS'
@@ -293,9 +285,6 @@ export default function CollegeHubPage() {
             >
               <Icon name="star" fill={isDreamUniversity} /> {savingDreamUniversity ? 'Saving…' : 'Dream University'}
             </button>
-            <Link to="/compose" className="btn-outline">
-              <Icon name="question_answer" /> Ask Campus Community
-            </Link>
           </div>
         </div>
       </section>
@@ -335,12 +324,11 @@ export default function CollegeHubPage() {
         <div className="min-w-0 space-y-6">
           {tab === 'overview' && (
             <>
-              {college.majors.length > 0 && <PopularMajorsSection college={college} />}
               <UniversityNewsSection college={college} posts={posts} />
-              <UniversityGallerySection college={college} posts={posts} />
               <DiscussionsSection college={college} />
             </>
           )}
+          {tab === 'gallery' && <UniversityGallerySection college={college} posts={posts} />}
           {tab === 'qa' && <DiscussionsSection college={college} />}
           {tab === 'insights' && (
             <section className="card p-6">
@@ -362,7 +350,7 @@ export default function CollegeHubPage() {
         </div>
         <aside>
           <div className="space-y-4">
-            <Sidebar college={college} onViewInsights={() => setTab('insights')} />
+            <Sidebar college={college} />
           </div>
         </aside>
       </div>

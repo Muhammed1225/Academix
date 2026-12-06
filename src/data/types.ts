@@ -184,8 +184,10 @@ export interface Major {
   name: string;
   school: string;
   category: string;
+  azAdmissionGroup?: 'I' | 'II' | 'III' | 'IV' | 'V';
   salary: string;
   acceptance: string;
+  allocatedSeats?: number;
   dimStyleIllustrativeScores?: { year: number; points: number }[];
   summary: string;
   degree?: string;
