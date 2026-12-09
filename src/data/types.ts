@@ -23,7 +23,7 @@ export interface Person {
   about?: string;
   location?: string;
   education?: string;
-  socialNetworks?: Partial<Record<'instagram' | 'linkedin' | 'facebook', string>>;
+  socialNetworks?: Partial<Record<'instagram' | 'linkedin' | 'youtube' | 'facebook', string>>;
 }
 
 export interface Comment {
@@ -34,11 +34,15 @@ export interface Comment {
 
 export type FeedTab = 'trending' | 'latest' | 'essays';
 export type PostAuthorType = 'Prospective' | 'Student Scholar' | 'Faculty Representative';
+export type PostType = 'normal' | 'question' | 'answer';
 
 export interface Post {
   id: string;
   author: Person;
+  authorUserId?: string;
   authorType?: PostAuthorType;
+  postType?: PostType;
+  parentPostId?: string;
   timeAgo: string;
   title?: string;
   body: string;
@@ -47,6 +51,7 @@ export interface Post {
   partnershipCompetition?: string;
   attachment?: { fileName: string; meta: string };
   image?: { fileName: string; src: string };
+  video?: { fileName: string; src: string };
   votes: number;
   likes: number;
   dislikes: number;
@@ -117,7 +122,7 @@ export interface Mentor {
   feedbackComments?: Review[];
   /** TODO: Populate university and major directly from the mentor API. */
   major?: string;
-  socialNetworks?: Partial<Record<'instagram' | 'linkedin' | 'facebook', string>>;
+  socialNetworks?: Partial<Record<'instagram' | 'linkedin' | 'youtube' | 'facebook', string>>;
 }
 
 export interface Discussion {
@@ -344,5 +349,5 @@ export interface MentorProfile {
   reviewCount: number;
   ratingBreakdown: number[];
   reviews: Review[];
-  socialNetworks?: Partial<Record<'instagram' | 'linkedin' | 'facebook', string>>;
+  socialNetworks?: Partial<Record<'instagram' | 'linkedin' | 'youtube' | 'facebook', string>>;
 }

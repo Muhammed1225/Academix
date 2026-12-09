@@ -1,6 +1,4 @@
 {
-  "subscriptionStepEnabled": true,
-  "subscriptionStepRoles": ["faculty", "scholar", "prospective"],
   "plans": [
     {
       "id": "starter",

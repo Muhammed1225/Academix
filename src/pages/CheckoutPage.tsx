@@ -201,7 +201,6 @@ export default function CheckoutPage() {
   const search = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const planId = search.get('plan') ?? '';
   const plan = subscriptionConfig.plans.find((item) => item.id === planId && item.enabled);
-  const onboardingFlow = search.get('flow') === 'onboarding';
   const setSharedSubscription = useSubscriptionStore((state) => state.setDetails);
   const requestId = useRef('');
   const paymentConfirmed = useRef(false);
@@ -391,7 +390,7 @@ export default function CheckoutPage() {
   const amountDue = scheduledAt ? 0 : intent?.amountDue ?? Math.round(plan.price * 100);
   const taxAmount = scheduledAt ? 0 : intent?.taxAmount ?? 0;
   const renewalDate = intent?.currentPeriodEnd ?? currentSubscription?.currentPeriodEnd;
-  const backToPlans = onboardingFlow ? '/subscription?flow=onboarding' : '/subscription?source=profile';
+  const backToPlans = '/subscription?source=profile';
 
   return <div className="min-h-screen bg-surface px-4 pb-36 pt-5 sm:px-8 sm:pb-10">
     <header className="mx-auto flex max-w-6xl items-center justify-between">

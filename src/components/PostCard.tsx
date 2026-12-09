@@ -9,6 +9,7 @@ import RichText from './RichText';
 import { Avatar, Icon, VerificationBadge, cx } from './ui';
 import UserAvatar from './UserAvatar';
 import { canUseProfileFrames } from '../data/profileFrames';
+import { canAnswerQuestion } from '../data/postTypes';
 
 export default function PostCard({ post, interactive = true }: { post: Post; interactive?: boolean }) {
   const vote = useApp((s) => s.vote);
@@ -16,6 +17,7 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
   const addComment = useApp((s) => s.addComment);
   const showToast = useApp((s) => s.showToast);
   const user = useApp((s) => s.user);
+  const parentPost = useApp((s) => post.parentPostId ? s.posts.find((item) => item.id === post.parentPostId) : undefined);
   const [threadOpen, setThreadOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const university = colleges.find((college) => college.id === post.universityId);
@@ -35,7 +37,7 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
   };
 
   const authorHeader = (
-    <div className="flex items-start gap-3">
+    <div className="flex items-center gap-3">
       <UserAvatar
         src={post.author.avatar}
         name={post.author.name}
@@ -63,7 +65,7 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
   );
 
   return (
-    <article className="card overflow-hidden">
+    <article id={`post-${post.id}`} className="card overflow-hidden">
       <div className="px-5 pt-5">
         {post.partnershipCompetition && (
           <div className="mb-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full bg-secondary-fixed px-3 py-1.5 text-xs font-semibold text-on-secondary-fixed">
@@ -87,6 +89,14 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
             {post.universityId}
           </span>
         )}
+        {post.postType === 'answer' && post.parentPostId && (
+          <p className="mt-2 text-sm text-on-surface-variant">
+            In response to{' '}
+            <Link to={`/#post-${encodeURIComponent(post.parentPostId)}`} className="font-semibold text-secondary hover:underline">
+              {parentPost?.title ?? 'a campus question'}
+            </Link>
+          </p>
+        )}
         <RichText text={post.body} className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-on-surface-variant" />
 
         {post.image && (
@@ -95,6 +105,16 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
             alt={post.image.fileName}
             loading="lazy"
             className="mt-4 max-h-[32rem] w-full rounded-lg bg-surface-container-low object-contain"
+          />
+        )}
+
+        {post.video && (
+          <video
+            src={post.video.src}
+            controls
+            preload="metadata"
+            aria-label={post.video.fileName}
+            className="mt-4 max-h-[32rem] w-full rounded-lg bg-surface-container-low"
           />
         )}
 
@@ -147,6 +167,11 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
           <Icon name="mode_comment" />
           {post.commentCount} Comments
         </button>
+        {interactive && canAnswerQuestion(user, post) && (
+          <Link to={`/compose?intent=answer&replyTo=${encodeURIComponent(post.id)}`} className="btn-ghost !h-9 !px-3">
+            <Icon name="reply" /> Answer question
+          </Link>
+        )}
         <button
           type="button"
           disabled={!interactive}
@@ -160,15 +185,9 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
           <Icon name={post.bookmarked ? 'bookmark' : 'bookmark_border'} fill={post.bookmarked} />
         </button>
         <div className="flex-1" />
-        {post.author.id === 'maya' && post.tabs.length > 0 ? (
-          <Link to="/mentors/maya" className="hidden items-center gap-1 text-sm font-semibold text-secondary hover:underline sm:inline-flex">
-            View Maya's Profile <Icon name="arrow_forward" />
-          </Link>
-        ) : (
-          <button type="button" onClick={() => showToast('Link copied to clipboard', 'link')} className="btn-ghost !h-9 !px-3">
-            <Icon name="share" /> <span className="hidden sm:inline">Share</span>
-          </button>
-        )}
+        <button type="button" onClick={() => showToast('Link copied to clipboard', 'link')} className="btn-ghost !h-9 !px-3">
+          <Icon name="share" /> <span className="hidden sm:inline">Share</span>
+        </button>
       </div>
 
       {interactive && (visibleComments.length > 0 || threadOpen) && (

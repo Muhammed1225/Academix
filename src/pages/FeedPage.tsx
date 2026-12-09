@@ -8,7 +8,7 @@ import { channels, colleges } from '../data/mock';
 import { majors as majorOptions, universities } from '../data/educationOptions';
 import { canUseProfileFrames } from '../data/profileFrames';
 import { mentorProfilesById } from '../data/mentors';
-import type { Post, Verification } from '../data/types';
+import type { Post, PostType, Verification } from '../data/types';
 import { displayName } from '../data/userIdentity';
 import { useApp } from '../store';
 import type { FeedSearchContext } from '../components/Layout';
@@ -18,6 +18,11 @@ function normalized(value: string) {
 }
 
 type FeedAuthorFilter = 'prospective' | 'student-alumni' | 'faculty-representative' | 'mentors';
+const postTypeFilters: { id: PostType; label: string }[] = [
+  { id: 'normal', label: 'Normal posts' },
+  { id: 'question', label: 'Questions' },
+  { id: 'answer', label: 'Answers' },
+];
 
 const authorFilters: { id: FeedAuthorFilter; label: string }[] = [
   { id: 'prospective', label: 'Prospective students' },
@@ -111,30 +116,13 @@ function ProfileSummary() {
   );
 }
 
-export function InstitutionSpotlight() {
-  return (
-    <div className="card p-5">
-      <p className="eyebrow">Institution Spotlight</p>
-      <div className="mt-3 flex items-center gap-3">
-        <span className="flex h-12 w-12 items-center justify-center rounded-md bg-[#a6192e] font-headline text-sm font-bold text-white">BHOS</span>
-        <div>
-          <div className="font-semibold">Baku Higher Oil School</div>
-          <div className="text-xs text-on-surface-variant">BHOS</div>
-        </div>
-      </div>
-      <Link to="/colleges/cmu" className="btn-primary mt-4 w-full">
-        Explore BHOS Details
-      </Link>
-    </div>
-  );
-}
-
 export default function FeedPage() {
   const posts = useApp((s) => s.posts);
   const [channel, setChannel] = useState('all');
   const [selectedAuthorFilters, setSelectedAuthorFilters] = useState<FeedAuthorFilter[]>([]);
   const [selectedVerifications, setSelectedVerifications] = useState<Verification[]>([]);
   const [selectedGraduationYears, setSelectedGraduationYears] = useState<string[]>([]);
+  const [selectedPostTypes, setSelectedPostTypes] = useState<PostType[]>([]);
   const [partnershipsOnly, setPartnershipsOnly] = useState(false);
   const [universitySearch, setUniversitySearch] = useState('');
   const [majorSearch, setMajorSearch] = useState('');
@@ -169,6 +157,7 @@ export default function FeedPage() {
     updateAuthorFilters(() => []);
     setSelectedVerifications([]);
     setSelectedGraduationYears([]);
+    setSelectedPostTypes([]);
     setPartnershipsOnly(false);
     setSelectedUniversities([]);
     setSelectedMajors([]);
@@ -205,6 +194,7 @@ export default function FeedPage() {
     if (selectedAuthorFilters.length && !selectedAuthorFilters.some((filter) => postMatchesAuthorFilter(post, filter))) return false;
     if (selectedVerifications.length && !selectedVerifications.includes(post.author.verification)) return false;
     if (selectedGraduationYears.length && !selectedGraduationYears.includes(postGraduationYear(post))) return false;
+    if (selectedPostTypes.length && !selectedPostTypes.includes(post.postType ?? 'normal')) return false;
     if (partnershipsOnly && !post.partnershipCompetition) return false;
     const searchableText = normalized(`${post.title ?? ''} ${post.body} ${post.author.name} ${post.author.subtitle}`);
     if (normalizedQuery && !normalizedQuery.split(/\s+/).every((term) => searchableText.includes(term))) return false;
@@ -244,7 +234,7 @@ export default function FeedPage() {
     }
     return true;
   });
-  const activeFilterCount = selectedAuthorFilters.length + selectedUniversities.length + selectedMajors.length + selectedGraduationYears.length + selectedVerifications.length + Number(partnershipsOnly);
+  const activeFilterCount = selectedAuthorFilters.length + selectedUniversities.length + selectedMajors.length + selectedGraduationYears.length + selectedVerifications.length + selectedPostTypes.length + Number(partnershipsOnly);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]">
@@ -285,7 +275,7 @@ export default function FeedPage() {
               Posts from{activeFilterCount > 0 && ` (${activeFilterCount})`}
               <Icon name="expand_more" className="!text-[18px]" />
             </button>
-            {(selectedAuthorFilters.length > 0 || selectedVerifications.length > 0 || selectedGraduationYears.length > 0 || partnershipsOnly) && (
+            {(selectedAuthorFilters.length > 0 || selectedVerifications.length > 0 || selectedGraduationYears.length > 0 || selectedPostTypes.length > 0 || partnershipsOnly) && (
               <div className="flex max-w-full flex-wrap justify-end gap-1.5" aria-label="Selected post filters">
                 {selectedAuthorFilters.map((filter) => (
                   <span key={filter} className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary-fixed px-2.5 py-1 text-xs font-semibold text-on-secondary-fixed">
@@ -319,6 +309,17 @@ export default function FeedPage() {
                     </button>
                   </span>
                 ))}
+                {selectedPostTypes.map((postType) => {
+                  const label = postTypeFilters.find((filter) => filter.id === postType)?.label ?? postType;
+                  return (
+                    <span key={postType} className="inline-flex items-center gap-1 rounded-full bg-secondary-fixed px-2.5 py-1 text-xs font-semibold text-on-secondary-fixed">
+                      {label}
+                      <button type="button" onClick={() => setSelectedPostTypes((current) => current.filter((item) => item !== postType))} aria-label={`Remove ${label} filter`} className="inline-flex h-5 w-5 items-center justify-center rounded-full hover:bg-white/70">
+                        <Icon name="close" className="!text-[13px]" />
+                      </button>
+                    </span>
+                  );
+                })}
                 {partnershipsOnly && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-secondary-fixed px-2.5 py-1 text-xs font-semibold text-on-secondary-fixed">
                     Competition partnerships
@@ -364,15 +365,30 @@ export default function FeedPage() {
 
                   <fieldset className="rounded-xl border border-outline-variant/50 p-3">
                     <legend className="px-1 text-sm font-semibold text-primary">Post type</legend>
-                    <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-surface-container-low">
-                      <input
-                        type="checkbox"
-                        checked={partnershipsOnly}
-                        onChange={(event) => setPartnershipsOnly(event.target.checked)}
-                        className="h-4 w-4 accent-secondary"
-                      />
-                      Competition partnerships
-                    </label>
+                    <div className="space-y-1">
+                      {postTypeFilters.map((filter) => (
+                        <label key={filter.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-surface-container-low">
+                          <input
+                            type="checkbox"
+                            checked={selectedPostTypes.includes(filter.id)}
+                            onChange={() => setSelectedPostTypes((current) => current.includes(filter.id)
+                              ? current.filter((item) => item !== filter.id)
+                              : [...current, filter.id])}
+                            className="h-4 w-4 accent-secondary"
+                          />
+                          {filter.label}
+                        </label>
+                      ))}
+                      <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-surface-container-low">
+                        <input
+                          type="checkbox"
+                          checked={partnershipsOnly}
+                          onChange={(event) => setPartnershipsOnly(event.target.checked)}
+                          className="h-4 w-4 accent-secondary"
+                        />
+                        Competition partnerships
+                      </label>
+                    </div>
                   </fieldset>
 
                   <fieldset className="rounded-xl border border-outline-variant/50 p-3">
@@ -512,7 +528,6 @@ export default function FeedPage() {
       <aside className="hidden xl:block">
         <div className="sticky top-24 space-y-4">
           <UpcomingEventsPanel />
-          <InstitutionSpotlight />
         </div>
       </aside>
     </div>

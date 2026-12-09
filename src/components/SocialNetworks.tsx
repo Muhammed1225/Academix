@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { Icon, Modal } from './ui';
 
-export type SocialNetworkKey = 'instagram' | 'linkedin' | 'facebook';
+export type SocialNetworkKey = 'instagram' | 'linkedin' | 'youtube' | 'facebook';
 
 export interface SocialNetwork {
   key: SocialNetworkKey;
@@ -16,6 +16,7 @@ export type SocialNetworks = Partial<Record<SocialNetworkKey, string>>;
 export const socialNetworks: SocialNetwork[] = [
   { key: 'instagram', name: 'Instagram', icon: 'photo_camera', placeholder: 'Paste your Instagram link' },
   { key: 'linkedin', name: 'LinkedIn', icon: 'business_center', placeholder: 'Paste your LinkedIn link' },
+  { key: 'youtube', name: 'YouTube', icon: 'smart_display', placeholder: 'Paste your YouTube link' },
   { key: 'facebook', name: 'Facebook', icon: 'public', placeholder: 'Paste your Facebook link' },
 ];
 

@@ -5,13 +5,17 @@ import { Avatar, Icon, Modal, cx } from '../components/ui';
 import { sanitizeRichText } from '../components/RichText';
 import { colleges, composerForums, events } from '../data/mock';
 import { displayName } from '../data/userIdentity';
+import { canAnswerQuestion } from '../data/postTypes';
+import type { PostType } from '../data/types';
 import { useApp } from '../store';
 import { canUseProfileFrames } from '../data/profileFrames';
 
 const MAX = 4000;
 const MIN_BODY = 40;
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const MAX_VIDEO_SIZE = 20 * 1024 * 1024;
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const videoTypes = ['video/mp4', 'video/webm'];
 const emojis = ['😀', '😂', '😊', '😍', '🥳', '🤔', '👏', '🙌', '👍', '❤️', '🎓', '📚', '🧠', '💡', '🔬', '✨', '✅', '🎉', '🙏', '🚀'];
 
 const attachmentTypes = [
@@ -72,14 +76,14 @@ function wrapEditorText(editor: HTMLElement, tag: 'strong' | 'em', existingTags:
   }
 }
 
-function readImageAsDataUrl(file: File) {
+function readFileAsDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') resolve(reader.result);
-      else reject(new Error('Unable to read the selected image.'));
+      else reject(new Error('Unable to read the selected file.'));
     };
-    reader.onerror = () => reject(reader.error ?? new Error('Unable to read the selected image.'));
+    reader.onerror = () => reject(reader.error ?? new Error('Unable to read the selected file.'));
     reader.readAsDataURL(file);
   });
 }
@@ -90,8 +94,16 @@ export default function ComposePage() {
   const publish = useApp((s) => s.publish);
   const user = useApp((s) => s.user);
   const showToast = useApp((s) => s.showToast);
+  const intent = searchParams.get('intent');
+  const answerQuestionId = searchParams.get('replyTo');
+  const answerQuestion = useApp((s) => answerQuestionId ? s.posts.find((post) => post.id === answerQuestionId) : undefined);
+  const answerIntent = intent === 'answer';
+  const canSubmitAnswer = Boolean(answerIntent && answerQuestion && canAnswerQuestion(user, answerQuestion));
+  const answerPermissionError = answerIntent && !canSubmitAnswer
+    ? 'Only students, alumni, or faculty at this university can answer another member’s question.'
+    : '';
   const bodyRef = useRef<HTMLDivElement>(null);
-  const imageInputRef = useRef<HTMLInputElement>(null);
+  const mediaInputRef = useRef<HTMLInputElement>(null);
   const editorSelectionRef = useRef<Range | null>(null);
 
   const [title, setTitle] = useState('');
@@ -105,7 +117,8 @@ export default function ComposePage() {
   const [partnershipModalOpen, setPartnershipModalOpen] = useState(false);
   const [attachments, setAttachments] = useState<string[]>([]);
   const [image, setImage] = useState<{ fileName: string; src: string } | null>(null);
-  const [imageError, setImageError] = useState('');
+  const [video, setVideo] = useState<{ fileName: string; src: string } | null>(null);
+  const [mediaError, setMediaError] = useState('');
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleMin, setScheduleMin] = useState(nextLocalMinute);
@@ -115,11 +128,12 @@ export default function ComposePage() {
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [activeFormats, setActiveFormats] = useState({ bold: false, italic: false, quote: false, code: false, heading: false });
   const [pendingInlineMarks, setPendingInlineMarks] = useState({ bold: false, italic: false });
-  const universityId = searchParams.get('university');
+  const universityId = answerIntent ? answerQuestion?.universityId : searchParams.get('university');
   const university = colleges.find((college) => college.id === universityId);
-  const askingAffiliatedStudents = searchParams.get('intent') === 'question' && Boolean(university);
+  const askingAffiliatedStudents = intent === 'question' && Boolean(university);
+  const postType: PostType = answerIntent ? 'answer' : askingAffiliatedStudents ? 'question' : 'normal';
 
-  const dirty = Boolean(title || bodyText || attachments.length || image || scheduledFor || partnershipCompetition);
+  const dirty = Boolean(title || bodyText || attachments.length || image || video || scheduledFor || partnershipCompetition);
   const error =
     title.trim().length < 8 ? 'Add a descriptive title (8+ characters)' : bodyText.trim().length < MIN_BODY ? `Write at least ${MIN_BODY} characters` : null;
 
@@ -267,40 +281,56 @@ export default function ComposePage() {
   const leave = () => (dirty ? setConfirmDiscard(true) : navigate(-1));
 
   const submit = () => {
+    if (answerIntent && !canSubmitAnswer) {
+      showToast(answerPermissionError, 'error');
+      return;
+    }
     if (error) return;
-    publish({
+    const published = publish({
       title: title.trim(),
       body: sanitizeRichText(bodyHtml).trim(),
       forum,
       anonymous,
       image: image ?? undefined,
+      video: video ?? undefined,
       universityId: university?.id,
       partnershipCompetition: partnershipCompetition || undefined,
+      postType,
+      ...(postType === 'answer' && answerQuestion ? { parentPostId: answerQuestion.id } : {}),
     });
+    if (!published) return;
     showToast(anonymous ? 'Dispatch published anonymously' : 'Dispatch published to the feed', 'send');
     navigate('/');
   };
 
-  const selectImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const selectMedia = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = '';
     if (!file) return;
-    if (!imageTypes.includes(file.type)) {
+    const isImage = imageTypes.includes(file.type);
+    const isVideo = videoTypes.includes(file.type);
+    if (!isImage && !isVideo) {
       setImage(null);
-      setImageError('Choose a JPG, PNG, WebP, or GIF image.');
+      setVideo(null);
+      setMediaError('Choose a JPG, PNG, WebP, GIF, MP4, or WebM file.');
       return;
     }
-    if (file.size > MAX_IMAGE_SIZE) {
+    const maxSize = isImage ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE;
+    if (file.size > maxSize) {
       setImage(null);
-      setImageError('Choose an image no larger than 5 MB.');
+      setVideo(null);
+      setMediaError(`Choose a ${isImage ? 'picture' : 'video'} no larger than ${isImage ? '5' : '20'} MB.`);
       return;
     }
     try {
-      setImage({ fileName: file.name, src: await readImageAsDataUrl(file) });
-      setImageError('');
+      const media = { fileName: file.name, src: await readFileAsDataUrl(file) };
+      setImage(isImage ? media : null);
+      setVideo(isVideo ? media : null);
+      setMediaError('');
     } catch {
       setImage(null);
-      setImageError('Unable to read this image. Please try another file.');
+      setVideo(null);
+      setMediaError('Unable to read this file. Please try another one.');
     }
   };
 
@@ -311,10 +341,14 @@ export default function ComposePage() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-headline text-3xl font-semibold text-primary">
-            {askingAffiliatedStudents ? `Ask the campus community at ${university?.name}` : 'Collegiate Post Composer'}
+            {answerIntent
+              ? `Answer a campus question${university ? ` at ${university.name}` : ''}`
+              : askingAffiliatedStudents ? `Ask the campus community at ${university?.name}` : 'Collegiate Post Composer'}
           </h1>
           <p className="mt-1 text-on-surface-variant">
-            {askingAffiliatedStudents
+            {answerIntent
+              ? 'Share an answer with students, alumni, and faculty from this university.'
+              : askingAffiliatedStudents
               ? 'Ask a question for this university’s campus community.'
               : 'Draft verified dispatches, syllabus teardowns, or admissions advice for the network.'}
           </p>
@@ -323,6 +357,8 @@ export default function ComposePage() {
           <Icon name="close" /> Back to Feed
         </button>
       </div>
+
+      {answerPermissionError && <p role="alert" className="mb-4 rounded-lg bg-error-container px-4 py-3 text-sm font-medium text-error">{answerPermissionError}</p>}
 
       <div className="grid gap-6">
         <section className="card space-y-5 p-6">
@@ -341,6 +377,13 @@ export default function ComposePage() {
               <span className="relative h-6 w-11 rounded-full bg-outline-variant transition peer-checked:bg-secondary after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
             </label>
           </div>
+
+          {answerIntent && answerQuestion && (
+            <div className="rounded-lg bg-surface-container-low px-4 py-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Question you’re answering</p>
+              <p className="mt-1 font-semibold text-primary">{answerQuestion.title}</p>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-outline-variant/50 px-4 py-3">
             <div className="min-w-0 flex-1">
@@ -394,7 +437,7 @@ export default function ComposePage() {
             <div className="flex items-center gap-2 rounded-lg bg-secondary-fixed px-3 py-2 text-sm text-on-secondary-fixed">
               <Icon name="account_balance" />
               <span>
-                {askingAffiliatedStudents ? 'Question tagged to' : 'Experience tagged to'} <strong>{university.name}</strong>
+                {answerIntent ? 'Answer tagged to' : askingAffiliatedStudents ? 'Question tagged to' : 'Experience tagged to'} <strong>{university.name}</strong>
               </span>
             </div>
           )}
@@ -411,7 +454,7 @@ export default function ComposePage() {
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder={askingAffiliatedStudents ? 'What would you like to ask?' : 'Title of Academic Dispatch'}
+            placeholder={answerIntent ? 'Title for your answer' : askingAffiliatedStudents ? 'What would you like to ask?' : 'Title of Academic Dispatch'}
             className="input !py-3 font-headline !text-xl font-semibold"
           />
 
@@ -456,19 +499,19 @@ export default function ComposePage() {
               </button>
               <div className="flex-1" />
               <input
-                ref={imageInputRef}
+                ref={mediaInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                onChange={selectImage}
+                accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"
+                onChange={selectMedia}
                 className="sr-only"
-                aria-label="Choose an image to attach"
+                aria-label="Choose a picture or video to attach"
               />
               <button
                 type="button"
-                onClick={() => imageInputRef.current?.click()}
+                onClick={() => mediaInputRef.current?.click()}
                 className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs font-semibold text-secondary hover:bg-white"
               >
-                <Icon name="image" className="!text-[17px]" /> Add Picture
+                <Icon name="perm_media" className="!text-[17px]" /> Add Picture/Video
               </button>
               {attachmentTypes.map((a) => (
                 <button
@@ -505,7 +548,7 @@ export default function ComposePage() {
               role="textbox"
               aria-label="Write your academic dispatch"
               aria-multiline="true"
-              data-placeholder={askingAffiliatedStudents ? 'Write your question for affiliated students...' : 'Share syllabus teardowns, admissions advice, or research openings...'}
+              data-placeholder={answerIntent ? 'Write your answer...' : askingAffiliatedStudents ? 'Write your question for affiliated students...' : 'Share syllabus teardowns, admissions advice, or research openings...'}
               onInput={(event) => updateEditor(event.currentTarget)}
               className="editor-content min-h-72 max-h-[32rem] overflow-y-auto bg-white px-4 py-3 text-[15px] leading-relaxed outline-none"
             />
@@ -530,28 +573,30 @@ export default function ComposePage() {
             </div>
           )}
 
-          {image && (
+          {(image || video) && (
             <div className="rounded-xl border border-outline-variant/60 p-3">
               <div className="mb-2 flex items-center justify-between gap-3">
-                <span className="min-w-0 truncate text-sm font-semibold">{image.fileName}</span>
+                <span className="min-w-0 truncate text-sm font-semibold">{image?.fileName ?? video?.fileName}</span>
                 <button
                   type="button"
-                  onClick={() => setImage(null)}
+                  onClick={() => { setImage(null); setVideo(null); }}
                   className="btn-ghost !h-8 !px-2 text-error"
-                  aria-label={`Remove ${image.fileName}`}
+                  aria-label={`Remove ${image?.fileName ?? video?.fileName}`}
                 >
                   <Icon name="close" /> Remove
                 </button>
               </div>
-              <img src={image.src} alt={`Preview of ${image.fileName}`} className="max-h-64 max-w-full rounded-lg object-contain" />
+              {image
+                ? <img src={image.src} alt={`Preview of ${image.fileName}`} className="max-h-64 max-w-full rounded-lg object-contain" />
+                : video && <video src={video.src} controls preload="metadata" aria-label={`Preview of ${video.fileName}`} className="max-h-64 max-w-full rounded-lg" />}
             </div>
           )}
-          {imageError && <p role="alert" className="text-sm font-medium text-error">{imageError}</p>}
+          {mediaError && <p role="alert" className="text-sm font-medium text-error">{mediaError}</p>}
 
           <div className="border-t border-outline-variant/50 pt-5">
             <span className={cx('mb-3 flex items-center gap-1 text-xs font-semibold', error ? 'text-on-surface-variant' : 'text-on-tertiary-container')}>
               <Icon name={error ? 'info' : 'check_circle'} className="!text-[16px]" />
-              {error ?? 'Ready to publish'}
+              {answerPermissionError || error || 'Ready to publish'}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -565,8 +610,8 @@ export default function ComposePage() {
             <button type="button" disabled={!dirty} onClick={() => showToast('Saved as private draft', 'save')} className="btn-outline">
               Save as Private Draft
             </button>
-            <button type="button" disabled={Boolean(error)} onClick={submit} className="btn-primary">
-              <Icon name="send" /> Publish Dispatch
+            <button type="button" disabled={Boolean(error) || Boolean(answerPermissionError)} onClick={submit} className="btn-primary">
+              <Icon name="send" /> {answerIntent ? 'Publish Answer' : askingAffiliatedStudents ? 'Publish Question' : 'Publish Dispatch'}
             </button>
           </div>
           {scheduledFor && (

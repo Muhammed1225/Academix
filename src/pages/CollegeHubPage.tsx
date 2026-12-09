@@ -11,7 +11,7 @@ import bhosInfo from '../../data/bhosinfo.txt?raw';
 import type { College, Post } from '../data/types';
 import { useApp } from '../store';
 
-type HubTab = 'overview' | 'insights' | 'qa' | 'gallery';
+type HubTab = 'overview' | 'gallery';
 
 function DiscussionsSection({ college }: { college: College }) {
   return (
@@ -22,13 +22,12 @@ function DiscussionsSection({ college }: { college: College }) {
         icon="forum"
         action={
           <div className="flex flex-col items-end gap-2">
-            <Link to={`/compose?university=${encodeURIComponent(college.id)}`} className="btn-outline !h-9 !px-3 text-xs">
+            <Link to={`/compose?university=${encodeURIComponent(college.id)}&intent=normal`} className="btn-outline !h-9 !px-3 text-xs">
               <Icon name="edit_note" className="!text-[18px]" /> Share your experience
             </Link>
             <Link to={`/compose?university=${encodeURIComponent(college.id)}&intent=question`} className="btn-primary !h-9 !px-3 text-xs">
               <Icon name="forum" className="!text-[18px]" /> Ask campus community
             </Link>
-            <span className="chip bg-surface-container-low text-on-surface-variant"><Icon name="tune" className="!text-[16px]" /> Most Helpful</span>
           </div>
         }
       />
@@ -241,9 +240,7 @@ export default function CollegeHubPage() {
   const tabs: { id: HubTab | 'majors'; label: string; count?: number }[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'majors', label: 'Majors Directory', count: college.majorCount },
-    { id: 'insights', label: 'Admissions Insights' },
     { id: 'gallery', label: 'Gallery' },
-    { id: 'qa', label: 'Q&A Board', count: college.questionCount },
   ];
   const about = college.shortName.toLocaleUpperCase('en') === 'BHOS'
     ? bhosInfo.replace(/\s+/g, ' ').trim()
@@ -273,7 +270,6 @@ export default function CollegeHubPage() {
               <Icon name="location_on" className="!text-[16px]" /> {college.location}
             </span>
             <span>• {college.founded}</span>
-            <Tag tone="blue">{college.kind}</Tag>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -329,24 +325,6 @@ export default function CollegeHubPage() {
             </>
           )}
           {tab === 'gallery' && <UniversityGallerySection college={college} posts={posts} />}
-          {tab === 'qa' && <DiscussionsSection college={college} />}
-          {tab === 'insights' && (
-            <section className="card p-6">
-              <SectionHeader title="Admissions Insights" subtitle="What CMU's committees look for, from verified mentors and officers." icon="insights" />
-              <ul className="space-y-3 text-sm leading-relaxed">
-                {[
-                  'Holistic scoring is real: one deep, well-documented project beats 15 shallow ones.',
-                  'SCS evaluates epistemic curiosity under failure — show how a hypothesis collapsed and what you learned.',
-                  'Rigor is judged in the context of your school: exhaust the hardest quantitative courses available to you.',
-                  'Early Decision is binding; ED applicants make up a large share of the incoming SCS class.',
-                ].map((t) => (
-                  <li key={t} className="flex gap-2">
-                    <Icon name="check_circle" fill className="text-on-tertiary-container" /> {t}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
         </div>
         <aside>
           <div className="space-y-4">

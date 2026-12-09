@@ -4,7 +4,7 @@ import { universityNameForId, universityOptionId } from './data/educationOptions
 import { canUseProfileFrames, profileFrames } from './data/profileFrames';
 
 type AuthMode = 'login' | 'register';
-type ProfileChanges = Omit<Partial<Pick<AuthenticatedUser, 'name' | 'photo' | 'biography' | 'interests' | 'purpose' | 'location' | 'university' | 'major' | 'role' | 'bannerBackground' | 'degreeLevel' | 'programmeDurationYears' | 'discoverable' | 'showUniversityInSearch' | 'showYearInSearch' | 'languages' | 'openToMessages' | 'openToMentoring' | 'title' | 'department' | 'onboardingStep'>>, 'programmeDurationYears'> & {
+type ProfileChanges = Omit<Partial<Pick<AuthenticatedUser, 'name' | 'photo' | 'biography' | 'interests' | 'location' | 'university' | 'major' | 'role' | 'bannerBackground' | 'degreeLevel' | 'programmeDurationYears' | 'discoverable' | 'showUniversityInSearch' | 'showYearInSearch' | 'languages' | 'openToMessages' | 'openToMentoring' | 'title' | 'department'>>, 'programmeDurationYears'> & {
   socialNetworks?: SocialNetworks;
   programmeDurationYears?: number | null;
   dreamUniversityId?: string | null;
@@ -56,11 +56,28 @@ function writeTestUser(user: AuthenticatedUser) {
 }
 
 function migrateTestUser(user: AuthenticatedUser) {
-  if (user.role !== 'prospective') return user;
-  const dreamUniversityId = user.dreamUniversityId ?? user.universityId ?? universityOptionId(user.university ?? '');
-  if (!dreamUniversityId) return user;
-  if (user.dreamUniversityId === dreamUniversityId && !user.universityId) return user;
-  const migratedUser = { ...user, dreamUniversityId };
+  type LegacyUserFields = {
+    purpose?: string;
+    onboardingStep?: number;
+    subscriptionStepCompletedAt?: string;
+    subscriptionSkippedAt?: string;
+  };
+  const legacyUser = user as AuthenticatedUser & LegacyUserFields;
+  let migratedUser: AuthenticatedUser = user;
+  if (['purpose', 'onboardingStep', 'subscriptionStepCompletedAt', 'subscriptionSkippedAt']
+    .some((field) => Object.prototype.hasOwnProperty.call(legacyUser, field))) {
+    const cleanedUser = { ...legacyUser };
+    delete cleanedUser.purpose;
+    delete cleanedUser.onboardingStep;
+    delete cleanedUser.subscriptionStepCompletedAt;
+    delete cleanedUser.subscriptionSkippedAt;
+    migratedUser = cleanedUser;
+  }
+  if (migratedUser.role !== 'prospective') return migratedUser;
+  const dreamUniversityId = migratedUser.dreamUniversityId ?? migratedUser.universityId ?? universityOptionId(migratedUser.university ?? '');
+  if (!dreamUniversityId) return migratedUser;
+  if (migratedUser.dreamUniversityId === dreamUniversityId && !migratedUser.universityId) return migratedUser;
+  migratedUser = { ...migratedUser, dreamUniversityId };
   delete migratedUser.universityId;
   return migratedUser;
 }
@@ -91,9 +108,6 @@ function testAuthenticate(mode: AuthMode, input: Record<string, unknown>): AuthR
         role,
         plan: existingUser?.plan ?? 'free',
         planStatus: existingUser?.planStatus ?? 'free',
-        onboardingStep: existingUser?.onboardingStep ?? 1,
-        ...(existingUser?.subscriptionStepCompletedAt ? { subscriptionStepCompletedAt: existingUser.subscriptionStepCompletedAt } : {}),
-        ...(existingUser?.subscriptionSkippedAt ? { subscriptionSkippedAt: existingUser.subscriptionSkippedAt } : {}),
         ...(typeof input.university === 'string' && input.university ? { university: universityNameForId(universityOptionId(input.university)) ?? input.university } : {}),
         ...(role !== 'prospective' && typeof input.university === 'string' && input.university && universityOptionId(input.university) ? { universityId: universityOptionId(input.university) } : {}),
         ...(registeredDreamUniversityId ? { dreamUniversityId: registeredDreamUniversityId } : {}),
@@ -105,7 +119,6 @@ function testAuthenticate(mode: AuthMode, input: Record<string, unknown>): AuthR
         photo: existingUser?.photo ?? '',
         biography: existingUser?.biography ?? '',
         interests: existingUser?.interests ?? [],
-        purpose: existingUser?.purpose ?? '',
         ...(existingUser?.bannerBackground ? { bannerBackground: existingUser.bannerBackground } : {}),
         ...(existingUser?.location ? { location: existingUser.location } : {}),
       }
@@ -237,7 +250,6 @@ export async function saveProfile(changes: ProfileChanges): Promise<AuthResult> 
       ...(changes.profileFrame !== undefined ? { profileFrame: changes.profileFrame ?? undefined } : {}),
       ...(changes.biography !== undefined ? { biography: changes.biography } : {}),
       ...(changes.interests !== undefined ? { interests: changes.interests } : {}),
-      ...(changes.purpose !== undefined ? { purpose: changes.purpose } : {}),
       ...(changes.location !== undefined ? { location: changes.location } : {}),
       ...(changes.university !== undefined ? { university: changes.university } : {}),
       ...(changes.dreamUniversityId !== undefined && changes.dreamUniversityId ? { dreamUniversityId: changes.dreamUniversityId } : {}),
@@ -256,7 +268,6 @@ export async function saveProfile(changes: ProfileChanges): Promise<AuthResult> 
       ...(changes.openToMentoring !== undefined ? { openToMentoring: changes.openToMentoring } : {}),
       ...(changes.title !== undefined ? { title: changes.title } : {}),
       ...(changes.department !== undefined ? { department: changes.department } : {}),
-      ...(changes.onboardingStep !== undefined ? { onboardingStep: changes.onboardingStep } : {}),
       ...(changes.socialNetworks !== undefined ? { socialNetworks: changes.socialNetworks } : {}),
     };
     const updated = { ...user, ...profile };

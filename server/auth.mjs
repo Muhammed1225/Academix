@@ -51,6 +51,33 @@ const profileBannerBackgrounds = new Set([
 ]);
 const isProfileBannerBackground = (value) =>
   typeof value === 'string' && (profileBannerBackgrounds.has(value) || /^#[\da-f]{6}$/i.test(value));
+const socialNetworkHosts = {
+  instagram: ['instagram.com'],
+  linkedin: ['linkedin.com'],
+  youtube: ['youtube.com', 'youtu.be'],
+  facebook: ['facebook.com', 'fb.com'],
+};
+function normalizeSocialNetworks(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const networks = {};
+  for (const [network, link] of Object.entries(value)) {
+    if (!Object.prototype.hasOwnProperty.call(socialNetworkHosts, network) ||
+      typeof link !== 'string' || link.length > 2048) return null;
+    const trimmed = link.trim();
+    if (!trimmed) continue;
+    let url;
+    try {
+      url = new URL(trimmed);
+    } catch {
+      return null;
+    }
+    const hostname = url.hostname.toLowerCase();
+    if (url.protocol !== 'https:' || url.username || url.password ||
+      !socialNetworkHosts[network].some((domain) => hostname === domain || hostname.endsWith(`.${domain}`))) return null;
+    networks[network] = trimmed;
+  }
+  return networks;
+}
 function isProfileBannerImage(value) {
   const match = typeof value === 'string' &&
     value.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/);
@@ -117,6 +144,12 @@ try {
   const saved = JSON.parse(await readFile(dataFile, 'utf8'));
   let migrated = false;
   for (const user of saved) {
+    for (const field of ['purpose', 'onboardingStep', 'subscriptionStepCompletedAt', 'subscriptionSkippedAt']) {
+      if (Object.prototype.hasOwnProperty.call(user, field)) {
+        delete user[field];
+        migrated = true;
+      }
+    }
     if (!user.id) {
       user.id = randomUUID();
       migrated = true;
@@ -232,6 +265,7 @@ function sendJson(res, status, body, headers = {}) {
 
 function publicUser(user) {
   const bannerImageValid = isProfileBannerImage(user.bannerImage);
+  const socialNetworks = normalizeSocialNetworks(user.socialNetworks);
   return {
     id: user.id,
     email: user.email,
@@ -239,9 +273,6 @@ function publicUser(user) {
     role: user.role,
     plan: user.plan ?? 'free',
     planStatus: user.planStatus ?? 'free',
-    onboardingStep: user.onboardingStep ?? 1,
-    ...(user.subscriptionStepCompletedAt ? { subscriptionStepCompletedAt: user.subscriptionStepCompletedAt } : {}),
-    ...(user.subscriptionSkippedAt ? { subscriptionSkippedAt: user.subscriptionSkippedAt } : {}),
     ...(user.location ? { location: user.location } : {}),
     ...(user.university ? { university: user.university } : {}),
     ...(user.universityId ? { universityId: user.universityId } : {}),
@@ -262,6 +293,7 @@ function publicUser(user) {
     ...(typeof user.openToMentoring === 'boolean' ? { openToMentoring: user.openToMentoring } : {}),
     ...(user.title ? { title: user.title } : {}),
     ...(user.department ? { department: user.department } : {}),
+    ...(socialNetworks ? { socialNetworks } : {}),
     ...(Array.isArray(user.blockedUserIds) ? { blockedUserIds: user.blockedUserIds } : {}),
     ...(isProfileBannerBackground(user.bannerBackground) ? { bannerBackground: user.bannerBackground } : {}),
     ...(bannerImageValid ? { bannerImage: user.bannerImage } : {}),
@@ -272,7 +304,6 @@ function publicUser(user) {
     ...(typeof user.profileFrame === 'string' ? { profileFrame: user.profileFrame } : {}),
     biography: user.biography || '',
     interests: Array.isArray(user.interests) ? user.interests : [],
-    purpose: user.purpose || '',
   };
 }
 
@@ -926,13 +957,6 @@ const server = createServer(async (req, res) => {
         return;
       }
       const updated = { ...user };
-      if (input.onboardingStep !== undefined) {
-        if (!Number.isInteger(input.onboardingStep) || input.onboardingStep < 1 || input.onboardingStep > 4) {
-          sendJson(res, 400, { error: 'Choose a valid onboarding step.' });
-          return;
-        }
-        updated.onboardingStep = input.onboardingStep;
-      }
       if (input.name !== undefined) {
         if (typeof input.name !== 'string' || !input.name.trim() || input.name.trim().length > 100) {
           sendJson(res, 400, { error: 'Enter a name no longer than 100 characters.' });
@@ -955,12 +979,13 @@ const server = createServer(async (req, res) => {
         }
         updated.interests = [...new Set(input.interests.map((item) => item.trim()))];
       }
-      if (input.purpose !== undefined) {
-        if (typeof input.purpose !== 'string' || input.purpose.length > 200) {
-          sendJson(res, 400, { error: 'Purpose must be 200 characters or fewer.' });
+      if (input.socialNetworks !== undefined) {
+        const socialNetworks = normalizeSocialNetworks(input.socialNetworks);
+        if (!socialNetworks) {
+          sendJson(res, 400, { error: 'Enter valid Instagram, LinkedIn, YouTube, or Facebook links.' });
           return;
         }
-        updated.purpose = input.purpose;
+        updated.socialNetworks = socialNetworks;
       }
       if (input.bannerBackground !== undefined) {
         if (!isProfileBannerBackground(input.bannerBackground)) {
@@ -1437,8 +1462,9 @@ const server = createServer(async (req, res) => {
         sendJson(res, 400, { error: 'Choose your university and major or subject.' });
         return;
       }
-      if (input.role === 'mentor' && (typeof input.major !== 'string' || !majorById.has(optionId(input.major)))) {
-        sendJson(res, 400, { error: 'Choose a valid field you teach in.' });
+      const mentorField = typeof input.major === 'string' ? input.major.trim() : '';
+      if (input.role === 'mentor' && (!mentorField || input.major.length > 60)) {
+        sendJson(res, 400, { error: 'Enter a field you teach in with 60 characters or fewer.' });
         return;
       }
       if (input.role === 'scholar' && (!Number.isInteger(Number(input.graduationYear)) || Number(input.graduationYear) < 2000 || Number(input.graduationYear) > 2100)) {
@@ -1522,9 +1548,8 @@ const server = createServer(async (req, res) => {
         role: input.role,
         plan: 'free',
         planStatus: 'free',
-        onboardingStep: 1,
         ...(typeof accountUniversityName === 'string' && accountUniversityName ? { university: accountUniversityName } : {}),
-        ...(typeof input.major === 'string' && input.major ? { major: input.major } : {}),
+        ...(typeof input.major === 'string' && input.major ? { major: input.role === 'mentor' ? mentorField : input.major } : {}),
         ...(accountUniversityId ? { universityId: accountUniversityId } : {}),
         ...(requestedDreamUniversityId ? { dreamUniversityId: requestedDreamUniversityId } : {}),
         ...(typeof input.major === 'string' && majorById.has(optionId(input.major)) ? { majorId: optionId(input.major) } : {}),
@@ -1534,7 +1559,6 @@ const server = createServer(async (req, res) => {
         photo: '',
         biography: '',
         interests: [],
-        purpose: '',
         ...(isVerificationRequest
           ? { verificationRequest: { method: verificationMethod, ...(verificationMethod === 'edu_email' ? { eduEmail } : {}), submittedAt: new Date().toISOString() } }
           : {}),
@@ -1574,12 +1598,10 @@ const server = createServer(async (req, res) => {
             role: 'prospective',
             plan: 'free',
             planStatus: 'free',
-            onboardingStep: 1,
             verificationStatus: 'unverified',
             photo: '',
             biography: '',
             interests: [],
-            purpose: '',
           };
           testOnly = true;
         } else {

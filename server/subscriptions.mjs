@@ -266,9 +266,6 @@ async function verifyWebhook(req, res, users, saveUsers) {
       subscriptions.set(user.id, record);
       user.plan = current.status === 'active' || current.status === 'trialing' || current.status === 'past_due' ? plan.id : 'free';
       user.planStatus = current.status;
-      user.subscriptionStepCompletedAt = new Date().toISOString();
-      user.onboardingStep = 4;
-      delete user.subscriptionSkippedAt;
     }
   } else if (record && ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.paid', 'invoice.payment_failed'].includes(event.type)) {
     const periodStarted = object.current_period_start
@@ -316,12 +313,6 @@ async function verifyWebhook(req, res, users, saveUsers) {
       const paidPlanActive = status === 'active' || status === 'trialing' || (status === 'past_due' && record.everActivated);
       user.plan = paidPlanActive ? nextPlanId : 'free';
       user.planStatus = paidPlanActive ? status : 'free';
-      if (paidPlanActive) {
-        user.subscriptionStepCompletedAt ??= new Date().toISOString();
-        user.onboardingStep = 4;
-        delete user.subscriptionSkippedAt;
-      }
-      if (event.type === 'customer.subscription.deleted') user.subscriptionStepCompletedAt ??= new Date().toISOString();
     }
   }
 
@@ -358,8 +349,6 @@ export async function handleSubscriptions(req, res, url, user, users, saveUsers,
   if (req.method === 'GET' && ['/api/subscriptions/plans', '/api/plans'].includes(url.pathname)) {
     sendJson(res, 200, {
       plans: config.plans.filter((plan) => plan.enabled),
-      subscriptionStepEnabled: config.subscriptionStepEnabled,
-      subscriptionStepRoles: config.subscriptionStepRoles,
     });
     return true;
   }
@@ -616,38 +605,6 @@ export async function handleSubscriptions(req, res, url, user, users, saveUsers,
         : undefined));
       return true;
     }
-    if (req.method === 'POST' && url.pathname === '/api/subscriptions/skip') {
-      const input = await readJson(req);
-      if (input?.planId !== undefined) {
-        sendJson(res, 400, { error: 'Invalid subscription completion request.' });
-        return true;
-      }
-      if (record?.subscriptionId && subscriptionIsCurrent(record)) {
-        sendJson(res, 409, { error: 'An active paid subscription cannot be skipped.' });
-        return true;
-      }
-      const previous = {
-        plan: user.plan,
-        planStatus: user.planStatus,
-        onboardingStep: user.onboardingStep,
-        subscriptionStepCompletedAt: user.subscriptionStepCompletedAt,
-        subscriptionSkippedAt: user.subscriptionSkippedAt,
-      };
-      user.plan = 'free';
-      user.planStatus = 'free';
-      user.onboardingStep = 4;
-      user.subscriptionStepCompletedAt = new Date().toISOString();
-      user.subscriptionSkippedAt = new Date().toISOString();
-      try {
-        await saveUsers();
-      } catch (error) {
-        Object.assign(user, previous);
-        throw error;
-      }
-      await recordAnalyticsSafely(user.id, 'subscription_skipped');
-      sendJson(res, 200, { user: publicUser(user) });
-      return true;
-    }
     if (req.method === 'POST' && url.pathname === '/api/subscriptions/checkout-session') {
       const input = await readJson(req);
       const plan = planById(input?.planId);
@@ -669,13 +626,12 @@ export async function handleSubscriptions(req, res, url, user, users, saveUsers,
         return true;
       }
       const origin = process.env.PUBLIC_APP_URL ?? 'http://localhost:5173';
-      const flow = input.onboarding === true ? 'onboarding' : 'manage';
       const fields = {
         mode: 'subscription',
         ...(record?.customerId ? { customer: record.customerId } : { customer_email: user.email }),
         client_reference_id: user.id,
-        success_url: `${origin}/subscription?flow=${flow}&checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${origin}/subscription?flow=${flow}&checkout=cancelled`,
+        success_url: `${origin}/subscription?source=profile&checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${origin}/subscription?source=profile&checkout=cancelled`,
         'line_items[0][price_data][currency]': plan.currency,
         'line_items[0][price_data][unit_amount]': String(Math.round(plan.price * 100)),
         'line_items[0][price_data][recurring][interval]': plan.interval,

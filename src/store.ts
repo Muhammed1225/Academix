@@ -4,6 +4,7 @@ import { people, posts as initialPosts, conversations as initialConversations } 
 import type { GroupMember, Post, Conversation } from './data/types';
 import { displayName } from './data/userIdentity';
 import { canUseProfileFrames } from './data/profileFrames';
+import { canAnswerQuestion } from './data/postTypes';
 import { createNotification, markConversationNotificationsRead } from './notificationsService';
 import type { SocialNetworks } from './components/SocialNetworks';
 
@@ -13,13 +14,12 @@ interface Toast {
   icon: string;
 }
 
-export interface OnboardingProfile {
+export interface UserProfile {
   name: string;
   photo: string;
   profileFrame?: string;
   biography: string;
   interests: string[];
-  purpose: string;
   socialNetworks?: SocialNetworks;
 }
 
@@ -44,15 +44,12 @@ export type ProfileBannerBackground =
   | 'copper'
   | `#${string}`;
 
-export interface AuthenticatedUser extends OnboardingProfile {
+export interface AuthenticatedUser extends UserProfile {
   id: string;
   email: string;
   role: 'scholar' | 'prospective' | 'faculty' | 'mentor';
   plan?: 'free' | 'starter' | 'plus' | 'pro';
   planStatus?: 'free' | 'incomplete' | 'active' | 'trialing' | 'past_due' | 'canceled';
-  onboardingStep?: number;
-  subscriptionStepCompletedAt?: string;
-  subscriptionSkippedAt?: string;
   bannerBackground?: ProfileBannerBackground;
   bannerImage?: string;
   bannerImagePosition?: string;
@@ -101,7 +98,7 @@ interface AppState {
   vote: (postId: string, direction: 1 | -1) => void;
   toggleBookmark: (postId: string) => void;
   addComment: (postId: string, text: string) => void;
-  publish: (input: { title: string; body: string; forum: string; anonymous: boolean; image?: Post['image']; universityId?: string; partnershipCompetition?: string }) => void;
+  publish: (input: { title: string; body: string; forum: string; anonymous: boolean; image?: Post['image']; video?: Post['video']; universityId?: string; partnershipCompetition?: string; postType?: Post['postType']; parentPostId?: string }) => boolean;
   createGroup: (input: { name: string; bio: string; picture?: string; members: GroupMember[] }) => string | null;
   saveMentorQuestion: (input: { question: string; mentorId: string }) => void;
 
@@ -202,12 +199,21 @@ export const useApp = create<AppState>((set, get) => ({
       })),
     })),
 
-  publish: ({ title, body, forum, anonymous, image, universityId, partnershipCompetition }) =>
+  publish: (input) => {
+    const state = get();
+    if (input.postType === 'answer') {
+      const question = state.posts.find((post) => post.id === input.parentPostId);
+      if (!question || !canAnswerQuestion(state.user, question)) {
+        get().showToast('Only students, alumni, or faculty at this university can answer another member’s question.', 'error');
+        return false;
+      }
+    }
     set((s) => ({
       posts: [
         {
           id: `local-${Date.now()}`,
-          author: anonymous || !s.user ? people.anonymous : {
+          ...(s.user ? { authorUserId: s.user.id } : {}),
+          author: input.anonymous || !s.user ? people.anonymous : {
             id: s.user.id,
             name: displayName(s.user.name, s.user.email),
             subtitle: s.user.university && s.user.major ? `${s.user.major} • ${s.user.university}` : 'Academix community member',
@@ -220,7 +226,9 @@ export const useApp = create<AppState>((set, get) => ({
               ? `${s.user.university} • ${s.user.major}${s.user.graduationYear ? ` • Class of ${s.user.graduationYear}` : ''}`
               : undefined,
           },
-          authorType: anonymous || !s.user
+          postType: input.postType ?? 'normal',
+          ...(input.postType === 'answer' && input.parentPostId ? { parentPostId: input.parentPostId } : {}),
+          authorType: input.anonymous || !s.user
               ? 'Prospective'
               : s.user.role === 'faculty'
                 ? 'Faculty Representative'
@@ -228,12 +236,13 @@ export const useApp = create<AppState>((set, get) => ({
                   ? 'Student Scholar'
                   : 'Prospective',
           timeAgo: 'Just now',
-          title,
-          body,
-          ...(image ? { image } : {}),
-          channelId: channelForForum(forum),
-          ...(universityId ? { universityId } : {}),
-          ...(partnershipCompetition ? { partnershipCompetition } : {}),
+          title: input.title,
+          body: input.body,
+          ...(input.image ? { image: input.image } : {}),
+          ...(input.video ? { video: input.video } : {}),
+          channelId: channelForForum(input.forum),
+          ...(input.universityId ? { universityId: input.universityId } : {}),
+          ...(input.partnershipCompetition ? { partnershipCompetition: input.partnershipCompetition } : {}),
           tabs: ['trending', 'latest'],
           votes: 0,
           likes: 0,
@@ -245,7 +254,9 @@ export const useApp = create<AppState>((set, get) => ({
         },
         ...s.posts,
       ],
-    })),
+    }));
+    return true;
+  },
 
   createGroup: ({ name, bio, picture, members }) => {
     const state = get();

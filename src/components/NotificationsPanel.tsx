@@ -119,8 +119,9 @@ function Preferences({
   return (
     <div>
       <div className="flex items-center gap-2 border-b border-outline-variant/50 px-4 py-3">
-        <button type="button" onClick={onBack} aria-label="Back to notifications" className="rounded-full p-1 hover:bg-surface-container-low">
-          <Icon name="arrow_back" />
+        <button type="button" onClick={onBack} aria-label="Back to notifications" className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-semibold text-secondary hover:bg-surface-container-low">
+          <Icon name="arrow_back" className="!text-[16px]" />
+          <span>Back to notifications</span>
         </button>
         <h2 className="flex-1 font-semibold text-primary">Notification preferences</h2>
       </div>

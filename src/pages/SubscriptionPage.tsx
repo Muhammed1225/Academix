@@ -7,7 +7,6 @@ import {
   getSubscription,
   openBillingPortal,
   resumeSubscription,
-  skipSubscription,
   subscriptionConfig,
   trackSubscriptionEvent,
   type SubscriptionDetails,
@@ -24,7 +23,7 @@ function studentLimit(plan: SubscriptionPlan) {
   return plan.limits.maxStudentsPerClass === null ? 'Unlimited students per class' : `Up to ${plan.limits.maxStudentsPerClass} students per class`;
 }
 
-export default function SubscriptionPage({ onboarding = false, onBack }: { onboarding?: boolean; onBack?: () => void }) {
+export default function SubscriptionPage() {
   const user = useApp((state) => state.user);
   const authChecked = useApp((state) => state.authChecked);
   const setAuthenticatedUser = useApp((state) => state.setAuthenticatedUser);
@@ -43,8 +42,6 @@ export default function SubscriptionPage({ onboarding = false, onBack }: { onboa
   const viewed = useRef(false);
   const selectedPlan = enabledPlans.find((plan) => plan.id === selectedPlanId);
   const isEducator = user?.role === 'faculty' || user?.role === 'scholar';
-  const onboardingFlow = onboarding || new URLSearchParams(location.search).get('flow') === 'onboarding';
-  const managementMode = !onboardingFlow;
   const syncPlanToStore = useCallback((current: SubscriptionDetails) => {
     const currentUser = useApp.getState().user;
     const plan = current.planId === 'starter' || current.planId === 'plus' || current.planId === 'pro' ? current.planId : 'free';
@@ -81,8 +78,8 @@ export default function SubscriptionPage({ onboarding = false, onBack }: { onboa
       navigate('/auth', { replace: true });
       return;
     }
-    if (managementMode || new URLSearchParams(location.search).has('checkout')) void refreshSubscription();
-  }, [authChecked, location.search, managementMode, navigate, refreshSubscription, user]);
+    void refreshSubscription();
+  }, [authChecked, navigate, refreshSubscription, user]);
 
   useEffect(() => {
     if (!authChecked || !useApp.getState().user) return;
@@ -121,24 +118,9 @@ export default function SubscriptionPage({ onboarding = false, onBack }: { onboa
     return () => { active = false; };
   }, [authChecked, location.search, setSharedSubscription, syncPlanToStore]);
 
-  const skip = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      const updated = await skipSubscription();
-      setAuthenticatedUser(updated);
-      navigate('/', { replace: true });
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to continue with the Free plan.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const continueWithPlan = async () => {
     if (!selectedPlan) return;
     const checkoutParams = new URLSearchParams({ plan: selectedPlan.id });
-    if (onboardingFlow) checkoutParams.set('flow', 'onboarding');
     navigate(`/checkout?${checkoutParams.toString()}`);
   };
 
@@ -187,21 +169,15 @@ export default function SubscriptionPage({ onboarding = false, onBack }: { onboa
   const profilePlanMode = new URLSearchParams(location.search).get('source') === 'profile';
   const currentPlan = subscriptionConfig.plans.find((plan) => plan.id === subscription?.planId);
   const activePlan = currentPlan;
-  const step = onboardingFlow ? 4 : undefined;
 
   return <div className="min-h-screen bg-surface px-4 pb-36 pt-5 sm:px-8 sm:pb-10">
     <header className="mx-auto flex max-w-6xl items-center justify-between">
       <Link to="/" aria-label="Academix home"><BrandMark /></Link>
-      {onboardingFlow ? <span className="text-sm font-medium text-on-surface-variant">Set up your profile</span> : profilePlanMode
+      {profilePlanMode
         ? <Link to="/profile" className="btn-ghost"><Icon name="arrow_back" /> Back to profile</Link>
         : <Link to="/" className="btn-ghost"><Icon name="arrow_back" /> Back to Academix</Link>}
     </header>
     <main className="mx-auto mt-8 max-w-6xl">
-      {onboardingFlow && <div className="mb-6 flex items-center justify-between">
-        <span className="eyebrow text-secondary">Step {step} of 4</span>
-        <button type="button" onClick={() => onBack ? onBack() : navigate('/onboarding?step=4')} className="btn-ghost"><Icon name="arrow_back" /> Back</button>
-      </div>}
-
       {checkoutConfirmed && <section role="status" className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center">
         <Icon name="check_circle" className="!text-4xl text-emerald-700" fill />
         <h1 className="mt-2 font-headline text-3xl font-semibold text-primary">You’re on {activePlan?.name ?? 'your new plan'}. Welcome!</h1>
@@ -209,7 +185,7 @@ export default function SubscriptionPage({ onboarding = false, onBack }: { onboa
         <div className="mt-4 flex flex-wrap justify-center gap-2"><Link to="/" className="btn-primary">Continue to Academix</Link><Link to="/subscription#billing" className="btn-outline">Billing settings</Link></div>
       </section>}
 
-      {managementMode && <section id="billing" className="mb-8 rounded-2xl border border-outline-variant/60 bg-white p-5 shadow-sm sm:p-7">
+      <section id="billing" className="mb-8 rounded-2xl border border-outline-variant/60 bg-white p-5 shadow-sm sm:p-7">
         <h2 className="font-headline text-2xl font-semibold text-primary">Your subscription</h2>
         {subscription ? <>
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -237,10 +213,10 @@ export default function SubscriptionPage({ onboarding = false, onBack }: { onboa
             <div className="mt-3 flex gap-2"><button type="button" disabled={busy} onClick={() => void runSubscriptionAction('cancel')} className="btn-primary">Confirm cancellation</button><button type="button" onClick={() => setCancelPrompt(false)} className="btn-outline">Keep my plan</button></div>
           </div>}
         </> : <p className="mt-3 text-sm text-on-surface-variant" aria-live="polite">Loading billing details…</p>}
-      </section>}
+      </section>
 
       <div className="mb-8 text-center">
-        <p className="eyebrow text-secondary">{managementMode ? 'Plans and billing' : 'One last step'}</p>
+        <p className="eyebrow text-secondary">Plans and billing</p>
         <h1 className="mt-2 font-headline text-4xl font-semibold text-primary">Choose your plan</h1>
         <p className="mx-auto mt-3 max-w-2xl text-sm text-on-surface-variant sm:text-base">Unlock more tools for your classes and community. You can always upgrade later.</p>
         {!isEducator && <p className="mx-auto mt-3 max-w-2xl rounded-xl bg-secondary-fixed/70 p-3 text-sm text-on-secondary-fixed">Plans are mainly for people who run classes and communities.</p>}
@@ -316,7 +292,6 @@ export default function SubscriptionPage({ onboarding = false, onBack }: { onboa
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-outline-variant/60 bg-white/95 p-3 shadow-lg backdrop-blur sm:static sm:mt-6 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
         <div className="mx-auto flex max-w-6xl flex-col-reverse gap-2 sm:flex-row sm:justify-center">
-          {onboardingFlow && !checkoutConfirmed && <button type="button" disabled={busy} onClick={() => void skip()} className="btn-outline min-h-11 sm:min-w-48">Skip for now</button>}
           <button type="button" disabled={busy || !selectedPlan || (profilePlanMode && selectedPlan.id === subscription?.planId)} onClick={() => void continueWithPlan()} className="btn-primary min-h-11 sm:min-w-64">
             {busy ? 'Please wait…' : selectedPlan
               ? profilePlanMode && currentPlan && selectedPlan.price > currentPlan.price
@@ -329,7 +304,7 @@ export default function SubscriptionPage({ onboarding = false, onBack }: { onboa
               : 'Choose a plan to continue'}
             {!busy && selectedPlan && <Icon name="arrow_forward" />}
           </button>
-          {managementMode && <button type="button" onClick={() => navigate('/')} className="btn-outline min-h-11">Done</button>}
+          <button type="button" onClick={() => navigate('/')} className="btn-outline min-h-11">Done</button>
         </div>
       </div>
     </main>

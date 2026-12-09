@@ -11,7 +11,7 @@ For a production deployment, run `node server/auth.mjs` as the API service and r
 
 ## Subscriptions
 
-The optional fourth onboarding step, Starter/Pro/Premium plan catalog, Stripe Payment Element checkout, and Settings billing screen are described in [docs/subscriptions.md](./docs/subscriptions.md). Configure Stripe and publish the legal-policy pages before enabling paid checkout in production.
+The Starter/Pro/Premium plan catalog, Stripe Payment Element checkout, and Settings billing screen are described in [docs/subscriptions.md](./docs/subscriptions.md). Configure Stripe and publish the legal-policy pages before enabling paid checkout in production.
 
 ## Find students
 

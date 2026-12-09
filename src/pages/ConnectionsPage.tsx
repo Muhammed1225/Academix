@@ -360,7 +360,7 @@ export default function ConnectionsPage() {
     return 'Study year hidden';
   };
 
-  const hasPeopleFilters = selectedRoles.length + selectedUniversities.length + selectedMajors.length + selectedYears.length + selectedLevels.length + preferences.length +
+  const hasPeopleFilters = selectedRoles.length + selectedUniversities.length + selectedMajors.length + selectedYears.length + selectedLevels.length +
     graduationYears.length + intakeYears.length + languages.length + Number(Boolean(locationFilter)) + Number(extraFilters.openToMessages) + Number(extraFilters.openToMentoring) + Number(extraFilters.verifiedOnly) > 0;
   const roleFilterOptions = selectedRoles.map((role) => ({
     key: 'roles',
@@ -373,7 +373,6 @@ export default function ConnectionsPage() {
     ...selectedMajors.map((id) => ({ key: 'majors', id, label: majors.find((name) => peopleOptionId(name) === id) ?? id })),
     ...selectedYears.map((id) => ({ key: 'years', id, label: yearOptions.find((option) => option.id === id)?.label ?? id })),
     ...selectedLevels.map((id) => ({ key: 'levels', id, label: degreeLevelOptions.find((option) => option.id === id)?.label ?? id })),
-    ...preferences.map((id) => ({ key: 'interests', id, label: id })),
     ...graduationYears.map((id) => ({ key: 'graduationYears', id, label: `Graduation ${id}` })),
     ...intakeYears.map((id) => ({ key: 'intakeYears', id, label: `Intake ${id}` })),
     ...languages.map((id) => ({ key: 'languages', id, label: id })),
@@ -757,7 +756,7 @@ export default function ConnectionsPage() {
                             {profileInterests.map((interest) => <Tag key={interest} tone={highlightedInterests.includes(interest) ? 'blue' : 'neutral'}>{interest}</Tag>)}
                           </div>
                         )}
-                        {mentorProfile && <p className="mt-3 flex items-center gap-1 text-xs text-on-surface-variant"><Icon name="star" fill className="!text-[15px] text-gold" />{mentorProfile.mentor.rating.toFixed(1)} · {mentorProfile.mentor.reviews} reviews · Usually responds {mentorProfile.mentor.responseTime}</p>}
+                        {mentorProfile && <p className="mt-3 flex items-center gap-1 text-xs text-on-surface-variant"><Icon name="star" fill className="!text-[15px] text-gold" />{mentorProfile.mentor.rating.toFixed(1)} · {mentorProfile.mentor.reviews} reviews</p>}
                       </div>
                       <div className="flex shrink-0 gap-2 sm:flex-col">
                         <button

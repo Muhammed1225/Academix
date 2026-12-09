@@ -592,7 +592,6 @@ function ProfileEditor({ user, onClose }: { user: AuthenticatedUser; onClose: ()
   const [biography, setBiography] = useState(() => biographyForEditor(user.biography));
   const [selectedInterests, setSelectedInterests] = useState(user.interests);
   const [interestsOpen, setInterestsOpen] = useState(false);
-  const [purpose, setPurpose] = useState(user.purpose);
   const [location, setLocation] = useState(user.location ?? '');
   const [university, setUniversity] = useState(user.role === 'prospective'
     ? universityNameForId(user.dreamUniversityId ?? user.universityId ?? '') ?? user.university ?? ''
@@ -707,7 +706,6 @@ function ProfileEditor({ user, onClose }: { user: AuthenticatedUser; onClose: ()
           photo,
           biography,
           interests: selectedInterests,
-          purpose,
           location,
           university,
           ...(user.role === 'prospective' ? { dreamUniversityId: universityOptionId(university) || null } : {}),
@@ -811,7 +809,6 @@ function ProfileEditor({ user, onClose }: { user: AuthenticatedUser; onClose: ()
               </div>
             )}
           </div>
-          <label className="block text-sm font-semibold">What brings you to Academix<textarea maxLength={200} value={purpose} onChange={(event) => setPurpose(event.target.value)} rows={2} className="input mt-1.5 resize-y" /></label>
           <div className="grid gap-4 sm:grid-cols-2">
             <SearchableSelect label={user.role === 'prospective' ? 'Dream university' : 'University'} value={university} onChange={setUniversity} options={universities} optional={user.role === 'prospective'} />
             <SearchableSelect label="Major / subject" value={major} onChange={setMajor} options={availableMajors} optional={user.role === 'prospective'} />
@@ -1263,10 +1260,9 @@ export default function OwnProfilePage() {
                 <Avatar src={user.photo || undefined} name={userDisplayName} size={112} rounded="rounded-2xl ring-4 ring-white shadow-float" profileFrame={canUseProfileFrames(user) ? user.profileFrame : undefined} />
                 <div className="flex w-full gap-2 sm:w-auto">
                   <button type="button" onClick={() => setEditing(true)} className="btn-primary flex-1 sm:flex-none"><Icon name="edit" /> Edit profile</button>
-                  <Link to="/inbox" className="btn-outline flex-1 sm:flex-none"><Icon name="mail" /> Message</Link>
                 </div>
               </div>
-              <div className="mt-4">
+              <div className="mt-3">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <h1 className="font-headline text-2xl font-semibold text-primary sm:text-3xl">{userDisplayName}</h1>
@@ -1375,10 +1371,6 @@ export default function OwnProfilePage() {
               <p className="mt-4 rounded-xl bg-surface-container-low p-3 text-sm text-on-surface-variant">No interests added yet. <button type="button" onClick={() => setEditing(true)} className="font-semibold text-secondary hover:underline">Add interests</button></p>
             )}
           </section>
-          {user.purpose && <section className="card p-5 sm:p-6">
-            <h2 className="font-headline text-lg font-semibold text-primary">What brings me to Academix</h2>
-            <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">{user.purpose}</p>
-          </section>}
           <section className="card p-5 sm:p-6">
             <h2 className="font-headline text-lg font-semibold text-primary">Profile details</h2>
             <dl className="mt-4 space-y-4">

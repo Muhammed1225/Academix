@@ -222,9 +222,6 @@ function UniversityListingCard({
   onSelect: () => void;
 }) {
   const studentCount = college?.stats.find((stat) => stat.label === 'Student Body')?.value;
-  const highlights = college
-    ? [`${college.majorCount} majors`, `${college.mentorCount} mentors`, `${college.questionCount} student Q&A`]
-    : ['Academic programs', 'Campus overview', 'Community hub'];
 
   return (
     <button
@@ -244,7 +241,6 @@ function UniversityListingCard({
           </>
         )}
         <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-primary">{college ? 'Campus hub' : 'University'}</span>
-        <span className="absolute right-3 top-3 rounded-full bg-primary/80 px-3 py-1 text-xs font-semibold text-white">{college ? `${college.mentorCount} mentors` : 'Explore listing'}</span>
       </div>
       <div className="p-4">
         <div className="flex items-start gap-2">
@@ -255,9 +251,6 @@ function UniversityListingCard({
           <Icon name="location_on" className="!text-[17px]" />
           {college ? `${college.location} • ${college.kind}` : 'Azerbaijan • University'}
         </p>
-        <div className="mt-4 flex flex-wrap gap-1.5">
-          {highlights.map((highlight) => <span key={highlight} className="rounded-full bg-surface-container-low px-2.5 py-1 text-xs font-medium text-on-surface-variant">{highlight}</span>)}
-        </div>
         {studentCount && <p className="mt-3 text-xs font-medium text-on-surface-variant">{studentCount} students listed</p>}
         <p className="mt-4 border-t border-outline-variant/50 pt-3 text-sm font-semibold text-secondary">{selected ? 'Selected for preview' : college ? 'Open campus preview' : 'Preview university'}</p>
       </div>

@@ -14,8 +14,6 @@ export interface SubscriptionPlan {
 }
 
 export const subscriptionConfig = plansConfig as {
-  subscriptionStepEnabled: boolean;
-  subscriptionStepRoles: AuthenticatedUser['role'][];
   plans: SubscriptionPlan[];
 };
 
@@ -42,7 +40,6 @@ export type SubscriptionAnalyticsEvent =
   | 'checkout_started'
   | 'checkout_completed'
   | 'checkout_failed'
-  | 'subscription_skipped'
   | 'plan_upgraded'
   | 'plan_canceled'
   | 'limit_reached'
@@ -65,39 +62,11 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
   return result;
 }
 
-function updateTestUser(update: (user: AuthenticatedUser) => AuthenticatedUser) {
-  const email = localStorage.getItem(sessionKey);
-  if (!email) throw new Error('Sign in to manage your subscription.');
-  const accounts = JSON.parse(localStorage.getItem(accountsKey) ?? '{}') as Record<string, AuthenticatedUser>;
-  const user = accounts[email];
-  if (!user) throw new Error('Sign in to manage your subscription.');
-  const updated = update(user);
-  accounts[email] = updated;
-  localStorage.setItem(accountsKey, JSON.stringify(accounts));
-  window.dispatchEvent(new CustomEvent('academix:subscription-updated', { detail: updated }));
-  return updated;
-}
-
-export async function skipSubscription(): Promise<AuthenticatedUser> {
-  if (testAuthEnabled) {
-    localStorage.setItem(testSubscriptionKey, JSON.stringify({ planId: 'free', status: 'free', cancelAtPeriodEnd: false, invoices: [] }));
-    return updateTestUser((user) => ({
-      ...user,
-      plan: 'free',
-      planStatus: 'free',
-      subscriptionStepCompletedAt: new Date().toISOString(),
-      subscriptionSkippedAt: new Date().toISOString(),
-    }));
-  }
-  const result = await request<{ user: AuthenticatedUser }>('/skip', 'POST', {});
-  return result.user;
-}
-
-export async function createCheckoutSession(planId: string, onboarding: boolean): Promise<{ url: string }> {
+export async function createCheckoutSession(planId: string): Promise<{ url: string }> {
   if (testAuthEnabled) {
     throw new Error('Secure checkout is unavailable while local test sign-in is enabled. Set VITE_AUTH_BYPASS=false and configure Stripe to test payments.');
   }
-  return request('/checkout-session', 'POST', { planId, onboarding, idempotencyKey: crypto.randomUUID() });
+  return request('/checkout-session', 'POST', { planId, idempotencyKey: crypto.randomUUID() });
 }
 
 export interface CheckoutPaymentIntent {

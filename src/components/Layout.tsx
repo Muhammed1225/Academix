@@ -1314,7 +1314,7 @@ function CommunityLauncher() {
   return (
     <Link
       id="community-launcher"
-      to="/compose"
+      to="/compose?intent=normal"
       className="fixed bottom-24 left-4 z-40 flex items-center gap-2 rounded-2xl bg-secondary px-4 py-3.5 font-semibold text-white shadow-float transition hover:bg-secondary/90 lg:bottom-8 lg:left-8"
     >
       <Icon name="forum" />

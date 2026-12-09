@@ -459,16 +459,6 @@ export default function MentorProfilePage() {
             </button>
             <button
               type="button"
-              className={following ? 'btn-outline' : 'btn-primary'}
-              onClick={() => {
-                setFollowing((v) => !v);
-                if (!following) showToast(`Following ${profile.name}`, 'person_add');
-              }}
-            >
-              <Icon name={following ? 'check' : 'person_add'} /> {following ? 'Following' : 'Follow Updates'}
-            </button>
-            <button
-              type="button"
               className="btn-outline"
               onClick={() => {
                 const conversationId = openMiniChatForPerson({
@@ -481,6 +471,16 @@ export default function MentorProfilePage() {
               }}
             >
               <Icon name="mail" /> Message
+            </button>
+            <button
+              type="button"
+              className={following ? 'btn-outline' : 'btn-primary'}
+              onClick={() => {
+                setFollowing((v) => !v);
+                if (!following) showToast(`Following ${profile.name}`, 'person_add');
+              }}
+            >
+              <Icon name={following ? 'check' : 'person_add'} /> {following ? 'Following' : 'Follow Updates'}
             </button>
           </div>
         </div>

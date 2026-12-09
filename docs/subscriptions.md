@@ -2,7 +2,7 @@
 
 ## Plan catalog
 
-`shared/subscription-plans.json` is the single source of truth consumed by the browser and API. Prices are monthly USD amounts; student limits and feature availability are read from this catalog. `enabled` is the per-plan feature flag, and `subscriptionStepEnabled` / `subscriptionStepRoles` control onboarding visibility. The default role list includes prospective students, scholars, and faculty.
+`shared/subscription-plans.json` is the single source of truth consumed by the browser and API. Prices are monthly USD amounts; student limits and feature availability are read from this catalog. `enabled` controls whether a plan is available.
 
 ```json
 {
@@ -28,10 +28,9 @@ All paths are same-origin `/api` endpoints. Except for the plan catalog and Stri
 
 | Method and path | Request | Response / behavior |
 |---|---|---|
-| `GET /api/plans` (`GET /api/subscriptions/plans` alias) | — | Enabled catalog and onboarding role flags |
+| `GET /api/plans` (`GET /api/subscriptions/plans` alias) | — | Enabled plan catalog |
 | `POST /api/subscriptions/checkout-payment-intent` | `{ "planId": "plus", "idempotencyKey": "<UUID>", "cardholderName": "...", "country": "US", "postalCode": "..." }` | Creates or updates a subscription server-side and returns a Stripe Payment Element client secret, due amount, tax and any proration credit; lower-tier changes return a scheduled effective date. Authenticated, plan-allowlisted and rate-limited. |
-| `POST /api/subscriptions/checkout-session` | `{ "planId": "plus", "onboarding": true, "idempotencyKey": "<UUID>" }` | Legacy Stripe-hosted checkout compatibility endpoint |
-| `POST /api/subscriptions/skip` | `{}` | Sets `plan` and `planStatus` to `free`, records onboarding completion and returns the public user |
+| `POST /api/subscriptions/checkout-session` | `{ "planId": "plus", "idempotencyKey": "<UUID>" }` | Legacy Stripe-hosted checkout compatibility endpoint |
 | `GET /api/subscriptions/me` | — | Current plan/status, period end, cancellation state, last four digits, and up to 10 invoices |
 | `POST /api/subscriptions/cancel` | `{}` | Sets cancellation at period end through Stripe |
 | `POST /api/subscriptions/resume` | `{}` | Removes period-end cancellation through Stripe |
@@ -50,9 +49,6 @@ This repository currently uses its existing single-process JSON store, not a SQL
 users.json:
   plan: free | starter | plus | pro
   planStatus: free | incomplete | active | trialing | past_due | canceled
-  onboardingStep: integer (1-4)
-  subscriptionStepCompletedAt?: ISO timestamp
-  subscriptionSkippedAt?: ISO timestamp
 
 subscriptions.json:
   userId, planId, customerId, subscriptionId, status, everActivated,
