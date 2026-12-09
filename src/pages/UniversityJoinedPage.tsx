@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 
@@ -22,7 +23,7 @@ export default function UniversityJoinedPage() {
   const [saving, setSaving] = useState(false);
 
   if (!authChecked) {
-    return <div role="status" className="card mx-auto max-w-3xl p-8 text-center text-on-surface-variant">Loading your account…</div>;
+    return <div role="status" className="card mx-auto max-w-3xl p-8 text-center text-on-surface-variant">{tr('Loading your account…')}</div>;
   }
   if (!user) return <Navigate to="/auth?mode=create" replace />;
   if (user.role !== 'prospective') return <Navigate to="/profile" replace />;
@@ -30,7 +31,7 @@ export default function UniversityJoinedPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!university || !major || !graduationYear) {
-      setError('Choose your university, major, and expected graduation year.');
+      setError(tr('Choose your university, major, and expected graduation year.'));
       return;
     }
 
@@ -44,14 +45,14 @@ export default function UniversityJoinedPage() {
         graduationYear: Number(graduationYear),
       });
       if (!result.ok || !result.user) {
-        setError(result.error ?? 'Unable to save your university details. Please try again.');
+        setError(result.error ?? tr('Unable to save your university details. Please try again.'));
         return;
       }
       setAuthenticatedUser(result.user);
-      showToast('University details saved — your student profile is updated', 'school');
+      showToast(tr('University details saved — your student profile is updated'), 'school');
       navigate('/profile', { replace: true });
     } catch {
-      setError('Unable to save your university details right now. Please try again.');
+      setError(tr('Unable to save your university details right now. Please try again.'));
     } finally {
       setSaving(false);
     }
@@ -59,29 +60,29 @@ export default function UniversityJoinedPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link to="/profile" className="btn-ghost mb-5"><Icon name="arrow_back" /> Back to profile</Link>
+      <Link to="/profile" className="btn-ghost mb-5"><Icon name="arrow_back" /> {tr('Back to profile')}</Link>
       <section className="card p-5 sm:p-8">
         <div className="mb-7">
-          <p className="eyebrow text-secondary">Student profile update</p>
-          <h1 className="mt-2 font-headline text-3xl font-semibold text-primary">I have entered a university</h1>
+          <p className="eyebrow text-secondary">{tr('Student profile update')}</p>
+          <h1 className="mt-2 font-headline text-3xl font-semibold text-primary">{tr('I have entered a university')}</h1>
           <p className="mt-2 text-sm text-on-surface-variant">
-            Add the university you joined, your major, and expected graduation year. Your account will be updated from prospective student to student / scholar.
+            {tr('Add the university you joined, your major, and expected graduation year. Your account will be updated from prospective student to student / scholar.')}
           </p>
         </div>
         <form onSubmit={(event) => void submit(event)} className="space-y-5">
-          <SearchableSelect label="University joined" value={university} onChange={setUniversity} options={universities} />
-          <SearchableSelect label="Major" value={major} onChange={setMajor} options={majors} />
+          <SearchableSelect label={tr('University joined')} value={university} onChange={setUniversity} options={universities} />
+          <SearchableSelect label={tr('Major')} value={major} onChange={setMajor} options={majors} />
           <label className="block text-sm font-semibold">
-            Expected graduation year
+            {tr('Expected graduation year')}
             <select value={graduationYear} onChange={(event) => setGraduationYear(event.target.value)} className="input mt-2">
-              <option value="">Choose graduation year</option>
+              <option value="">{tr('Choose graduation year')}</option>
               {graduationYears.map((year) => <option key={year} value={year}>{year}</option>)}
             </select>
           </label>
           {error && <p role="alert" className="rounded-lg bg-error-container px-3 py-2 text-sm text-on-error-container">{error}</p>}
           <div className="flex justify-end border-t border-outline-variant/50 pt-4">
             <button type="submit" disabled={saving} className="btn-primary">
-              {saving ? 'Saving…' : 'Save university details'}
+              {saving ? tr('Saving…') : tr('Save university details')}
               <Icon name="check" />
             </button>
           </div>

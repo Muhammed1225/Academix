@@ -1,9 +1,12 @@
+import { useT, tr, formatDate } from '../i18n';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import UserAvatar from '../components/UserAvatar';
 import { Avatar, Icon, Modal, Tag, cx } from '../components/ui';
-import { colleges } from '../data/mock';
+import { listConnections } from '../connectionService';
+import { uploadConversationDocument } from '../contentService';
+import { errorMessage } from '../api';
 import { displayName } from '../data/userIdentity';
 import type { GroupMember, GroupSharedDocument, GroupSharedLink, GroupSharedPost, Conversation } from '../data/types';
 import { useApp } from '../store';
@@ -14,7 +17,7 @@ function GroupPicture({ src, name, size }: { src?: string; name: string; size: n
     <span
       className="inline-flex shrink-0 items-center justify-center rounded-full bg-secondary-fixed text-secondary"
       style={{ width: size, height: size }}
-      aria-label={`${name} group picture`}
+      aria-label={tr('{p0} group picture', { p0: name })}
       role="img"
     >
       <Icon name="groups" size={size * 0.48} />
@@ -32,15 +35,19 @@ function CreateGroupModal({ onClose, onCreated }: { onClose: () => void; onCreat
   const [groupPicture, setGroupPicture] = useState('');
   const [error, setError] = useState('');
   const pictureInputRef = useRef<HTMLInputElement>(null);
-  const connections = useMemo(() => {
-    const seen = new Set<string>();
-    return colleges.flatMap((college) => college.mentors.map((mentor) => ({ college, mentor })))
-      .filter(({ mentor }) => {
-        if (mentor.id === user?.id || seen.has(mentor.id)) return false;
-        seen.add(mentor.id);
-        return true;
-      });
-  }, [user?.id]);
+  const [connectionList, setConnectionList] = useState<Awaited<ReturnType<typeof listConnections>>>([]);
+  useEffect(() => {
+    let active = true;
+    listConnections().then((items) => { if (active) setConnectionList(items); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+  // Only your accepted connections can be added to a group.
+  const connections = useMemo(() => connectionList
+    .filter(({ person }) => person.id !== user?.id)
+    .map(({ person }) => ({
+      college: { name: person.subtitle, shortName: person.subtitle },
+      mentor: { id: person.id, name: person.name, avatar: person.avatar ?? '', role: 'scholar', collegeShort: person.verification },
+    })), [connectionList, user?.id]);
 
   const close = () => {
     setStep(1);
@@ -65,7 +72,7 @@ function CreateGroupModal({ onClose, onCreated }: { onClose: () => void; onCreat
     const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
     const allowedExtensions = new Set(['jpg', 'jpeg', 'png', 'webp']);
     if (!allowedTypes.has(file.type) || !extension || !allowedExtensions.has(extension)) {
-      setError('Choose a JPG, PNG, or WEBP image.');
+      setError(tr('Choose a JPG, PNG, or WEBP image.'));
       return;
     }
     const reader = new FileReader();
@@ -74,23 +81,23 @@ function CreateGroupModal({ onClose, onCreated }: { onClose: () => void; onCreat
         setGroupPicture(reader.result);
         setError('');
       } else {
-        setError('Unable to preview this picture. Please try another image.');
+        setError(tr('Unable to preview this picture. Please try another image.'));
       }
     };
-    reader.onerror = () => setError('Unable to read this picture. Please try again.');
+    reader.onerror = () => setError(tr('Unable to read this picture. Please try again.'));
     reader.readAsDataURL(file);
   };
   const create = () => {
     const selectedConnections = connections.filter(({ mentor }) => selectedIds.includes(mentor.id));
     if (selectedConnections.length < 2) {
-      setError('A group needs at least 2 other members.');
+      setError(tr('A group needs at least 2 other members.'));
       return;
     }
     const members: GroupMember[] = selectedConnections.map(({ college, mentor }) => ({
       id: mentor.id,
       name: mentor.name,
       avatar: mentor.avatar,
-      universityOrRole: `${college.name} · ${mentor.role === 'faculty' ? 'Faculty' : 'Student'}`,
+      universityOrRole: college.name,
       isAdmin: false,
       isCurrentUser: false,
     }));
@@ -105,21 +112,21 @@ function CreateGroupModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
   const selectedCount = selectedIds.filter((id) => connections.some(({ mentor }) => mentor.id === id)).length;
   const canContinue = selectedCount >= 2 && connections.length >= 2;
-  const currentUserName = user ? displayName(user.name, user.email) : 'You';
+  const currentUserName = user ? displayName(user.name, user.email) : tr('You');
 
   return (
-    <Modal open onClose={close} label={step === 1 ? 'Select group members' : 'New group'} width="max-w-lg">
+    <Modal open onClose={close} label={step === 1 ? tr('Select group members') : tr('New group')} width="max-w-lg">
       <div className="flex items-start gap-3 border-b border-outline-variant/50 p-5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary-fixed text-secondary">
           <Icon name="group_add" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="eyebrow text-secondary">Step {step} of 2</p>
+          <p className="eyebrow text-secondary">{tr('Step {p0} of 2', { p0: step })}</p>
           <h2 className="mt-0.5 font-headline text-xl font-semibold text-primary">
-            {step === 1 ? 'Select members' : 'New group'}
+            {step === 1 ? tr('Select members') : tr('New group')}
           </h2>
         </div>
-        <button type="button" onClick={close} aria-label="Close create group" className="rounded-full p-2 text-on-surface-variant transition hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">
+        <button type="button" onClick={close} aria-label={tr('Close create group')} className="rounded-full p-2 text-on-surface-variant transition hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">
           <Icon name="close" />
         </button>
       </div>
@@ -128,20 +135,20 @@ function CreateGroupModal({ onClose, onCreated }: { onClose: () => void; onCreat
         <>
           <div className="p-5">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-semibold text-primary">Connections</p>
+              <p className="text-sm font-semibold text-primary">{tr('Connections')}</p>
               <span className="rounded-full bg-secondary-fixed px-3 py-1 text-xs font-bold text-secondary">
                 {selectedCount} selected
               </span>
             </div>
             {connections.length < 2 ? (
               <p role="status" className="mt-3 rounded-lg bg-error-container/60 px-3 py-2.5 text-sm text-on-error-container">
-                You need at least 2 connections to create a group.
+                {tr('You need at least 2 connections to create a group.')}
               </p>
             ) : (
               <>
                 {selectedCount < 2 && (
                   <p className="mt-1 text-xs text-on-surface-variant">
-                    {selectedCount === 0 ? 'Select at least 2 people to create a group' : 'Select 1 more person'}
+                    {selectedCount === 0 ? tr('Select at least 2 people to create a group') : tr('Select 1 more person')}
                   </p>
                 )}
                 <div className="mt-3 max-h-64 space-y-1 overflow-y-auto rounded-xl border border-outline-variant/50 p-2">
@@ -157,7 +164,7 @@ function CreateGroupModal({ onClose, onCreated }: { onClose: () => void; onCreat
                         />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold text-primary">{mentor.name}</span>
-                          <span className="block truncate text-xs text-on-surface-variant">{college.shortName} · {mentor.collegeShort}</span>
+                          <span className="block truncate text-xs text-on-surface-variant">{tr(college.shortName)}</span>
                         </span>
                       </label>
                     );
@@ -169,7 +176,7 @@ function CreateGroupModal({ onClose, onCreated }: { onClose: () => void; onCreat
           </div>
           <div className="flex justify-end border-t border-outline-variant/50 p-4">
             <button type="button" disabled={!canContinue} onClick={() => setStep(2)} className="btn-primary disabled:cursor-not-allowed">
-              Next <Icon name="arrow_forward" />
+              {tr('Next')} <Icon name="arrow_forward" />
             </button>
           </div>
         </>
@@ -180,11 +187,11 @@ function CreateGroupModal({ onClose, onCreated }: { onClose: () => void; onCreat
               <button
                 type="button"
                 onClick={() => pictureInputRef.current?.click()}
-                aria-label={groupPicture ? 'Change group picture' : 'Choose group picture'}
+                aria-label={groupPicture ? tr('Change group picture') : tr('Choose group picture')}
                 className="group relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-secondary-fixed text-secondary ring-1 ring-outline-variant/60 transition hover:ring-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
               >
                 {groupPicture
-                  ? <img src={groupPicture} alt="Group picture preview" className="h-full w-full object-cover" />
+                  ? <img src={groupPicture} alt={tr('Group picture preview')} className="h-full w-full object-cover" />
                   : <Icon name="groups" className="!text-4xl" />}
                 <span className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-secondary text-white">
                   <Icon name="photo_camera" className="!text-[17px]" />
@@ -196,22 +203,22 @@ function CreateGroupModal({ onClose, onCreated }: { onClose: () => void; onCreat
                 accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                 onChange={choosePicture}
                 className="sr-only"
-                aria-label="Choose a group picture"
+                aria-label={tr('Choose a group picture')}
               />
               <button type="button" onClick={() => pictureInputRef.current?.click()} className="mt-2 text-sm font-semibold text-secondary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">
-                Choose a picture
+                {tr('Choose a picture')}
               </button>
               {groupPicture && (
                 <div className="mt-1 flex items-center gap-3 text-xs">
-                  <button type="button" onClick={() => setGroupPicture('')} className="font-semibold text-on-surface-variant hover:text-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">Remove</button>
-                  <button type="button" onClick={() => pictureInputRef.current?.click()} className="font-semibold text-secondary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">Change</button>
+                  <button type="button" onClick={() => setGroupPicture('')} className="font-semibold text-on-surface-variant hover:text-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">{tr('Remove')}</button>
+                  <button type="button" onClick={() => pictureInputRef.current?.click()} className="font-semibold text-secondary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">{tr('Change')}</button>
                 </div>
               )}
-              <p className="mt-1 text-[11px] text-on-surface-variant">JPG, PNG, or WEBP</p>
+              <p className="mt-1 text-[11px] text-on-surface-variant">{tr('JPG, PNG, or WEBP')}</p>
             </div>
             <label className="block text-sm font-semibold text-primary">
               <span className="flex items-center justify-between gap-2">
-                <span>Group name <span className="text-error">*</span></span>
+                <span>{tr('Group name')} <span className="text-error">*</span></span>
                 <span className="text-xs font-normal text-on-surface-variant">{groupName.length}/40</span>
               </span>
               <input
@@ -222,13 +229,13 @@ function CreateGroupModal({ onClose, onCreated }: { onClose: () => void; onCreat
                   setGroupName(event.target.value);
                   setError('');
                 }}
-                placeholder="Name your group"
+                placeholder={tr('Name your group')}
                 className="input mt-2"
               />
             </label>
             <label className="block text-sm font-semibold text-primary">
               <span className="flex items-center justify-between gap-2">
-                <span>Group bio</span>
+                <span>{tr('Group bio')}</span>
                 <span className="text-xs font-normal text-on-surface-variant">{groupBio.length}/150</span>
               </span>
               <textarea
@@ -236,14 +243,14 @@ function CreateGroupModal({ onClose, onCreated }: { onClose: () => void; onCreat
                 onChange={(event) => setGroupBio(event.target.value)}
                 maxLength={150}
                 rows={3}
-                placeholder="Write a bio for your group (optional)"
+                placeholder={tr('Write a bio for your group (optional)')}
                 className="input mt-2 resize-none"
               />
             </label>
             <div className="rounded-xl bg-surface-container-low p-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-primary">Members</h3>
-                <span className="text-sm font-semibold text-secondary">{selectedCount + 1} members</span>
+                <h3 className="text-sm font-semibold text-primary">{tr('Members')}</h3>
+                <span className="text-sm font-semibold text-secondary">{tr('{p0} members', { p0: selectedCount + 1 })}</span>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {[currentUserName, ...connections
@@ -251,7 +258,7 @@ function CreateGroupModal({ onClose, onCreated }: { onClose: () => void; onCreat
                   .map(({ mentor }) => mentor.name)]
                   .map((name, index) => (
                     <span key={`${name}-${index}`} className="rounded-full border border-outline-variant/60 bg-white px-3 py-1 text-xs font-medium text-on-surface">
-                      {index === 0 && name !== 'You' ? `${name} (You)` : name}
+                      {index === 0 && name !== tr('You') ? `${name} (${tr('You')})` : name}
                     </span>
                   ))}
               </div>
@@ -260,10 +267,10 @@ function CreateGroupModal({ onClose, onCreated }: { onClose: () => void; onCreat
           </div>
           <div className="flex items-center justify-between border-t border-outline-variant/50 p-4">
             <button type="button" onClick={() => { setError(''); setStep(1); }} className="btn-outline">
-              <Icon name="arrow_back" /> Back
+              <Icon name="arrow_back" /> {tr('Back')}
             </button>
             <button type="button" disabled={!groupName.trim() || groupName.length > 40} onClick={create} className="btn-primary disabled:cursor-not-allowed">
-              Create group
+              {tr('Create group')}
             </button>
           </div>
         </>
@@ -277,16 +284,16 @@ type GroupInfoTab = 'posts' | 'links' | 'documents';
 function formatGroupDate(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
-    ? 'Date unavailable'
-    : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+    ? tr('Date unavailable')
+    : formatDate(date);
 }
 
 function GroupInfoPanel({ conversation, onClose }: { conversation: Conversation; onClose: () => void }) {
   const [activeTab, setActiveTab] = useState<GroupInfoTab>('posts');
   const tabs: { id: GroupInfoTab; label: string; icon: string }[] = [
-    { id: 'posts', label: 'Posts', icon: 'article' },
-    { id: 'links', label: 'Links', icon: 'link' },
-    { id: 'documents', label: 'Documents', icon: 'description' },
+    { id: 'posts', get label() { return tr('Posts'); }, icon: 'article' },
+    { id: 'links', get label() { return tr('Links'); }, icon: 'link' },
+    { id: 'documents', get label() { return tr('Documents'); }, icon: 'description' },
   ];
   const members = [...(conversation.groupMembers ?? [])].sort((first, second) =>
     Number(second.isAdmin) - Number(first.isAdmin),
@@ -298,34 +305,34 @@ function GroupInfoPanel({ conversation, onClose }: { conversation: Conversation;
 
   return (
     <div className="fixed inset-0 z-[70]">
-      <button type="button" aria-label="Close group info" onClick={onClose} className="absolute inset-0 bg-primary/40 sm:bg-primary/30" />
+      <button type="button" aria-label={tr('Close group info')} onClick={onClose} className="absolute inset-0 bg-primary/40 sm:bg-primary/30" />
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label="Group info"
+        aria-label={tr('Group info')}
         className="absolute inset-0 flex flex-col overflow-hidden bg-white shadow-float sm:inset-y-0 sm:left-auto sm:right-0 sm:w-full sm:max-w-lg sm:border-l sm:border-outline-variant/60"
       >
         <div className="flex items-center gap-3 border-b border-outline-variant/50 px-4 py-3">
-          <button type="button" onClick={onClose} aria-label="Back to group chat" className="rounded-full p-2 text-on-surface-variant transition hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">
+          <button type="button" onClick={onClose} aria-label={tr('Back to group chat')} className="rounded-full p-2 text-on-surface-variant transition hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">
             <Icon name="arrow_back" />
           </button>
-          <h2 className="flex-1 font-headline text-lg font-semibold text-primary">Group info</h2>
-          <button type="button" onClick={onClose} aria-label="Close group info" className="hidden rounded-full p-2 text-on-surface-variant transition hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary sm:inline-flex">
+          <h2 className="flex-1 font-headline text-lg font-semibold text-primary">{tr('Group info')}</h2>
+          <button type="button" onClick={onClose} aria-label={tr('Close group info')} className="hidden rounded-full p-2 text-on-surface-variant transition hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary sm:inline-flex">
             <Icon name="close" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto">
           <section className="border-b border-outline-variant/50 px-5 py-7 text-center">
-            <GroupPicture src={conversation.groupPicture} name={conversation.title || 'Group'} size={104} />
-            <h3 className="mt-3 font-headline text-2xl font-semibold text-primary">{conversation.title || 'Group'}</h3>
+            <GroupPicture src={conversation.groupPicture} name={conversation.title || tr('Group')} size={104} />
+            <h3 className="mt-3 font-headline text-2xl font-semibold text-primary">{conversation.title || tr('Group')}</h3>
             {conversation.groupBio && <p className="mx-auto mt-2 max-w-md whitespace-pre-wrap text-sm leading-relaxed text-on-surface-variant">{conversation.groupBio}</p>}
-            <p className="mt-2 text-xs text-on-surface-variant">Created on {date}</p>
-            <Tag tone="blue" icon="groups" className="mt-3">{members.length} members</Tag>
+            <p className="mt-2 text-xs text-on-surface-variant">{tr('Created on {p0}', { p0: date })}</p>
+            <Tag tone="blue" icon="groups" className="mt-3">{tr('{p0} members', { p0: members.length })}</Tag>
           </section>
 
           <section>
-            <div role="tablist" aria-label="Group shared content" className="flex border-b border-outline-variant/50 px-3">
+            <div role="tablist" aria-label={tr('Group shared content')} className="flex border-b border-outline-variant/50 px-3">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
@@ -355,7 +362,7 @@ function GroupInfoPanel({ conversation, onClose }: { conversation: Conversation;
                     </Link>
                   ))}
                 </div>
-              ) : <p className="py-8 text-center text-sm text-on-surface-variant">No posts shared yet.</p>)}
+              ) : <p className="py-8 text-center text-sm text-on-surface-variant">{tr('No posts shared yet.')}</p>)}
 
               {activeTab === 'links' && (sharedLinks.length ? (
                 <div className="space-y-2">
@@ -371,14 +378,14 @@ function GroupInfoPanel({ conversation, onClose }: { conversation: Conversation;
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary-fixed text-secondary"><Icon name="link" /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block break-all font-semibold text-primary">{title}</span>
-                          <span className="mt-1 block text-xs text-on-surface-variant">Shared by {link.sender} · {formatGroupDate(link.date)}</span>
+                          <span className="mt-1 block text-xs text-on-surface-variant">{tr('Shared by {p0} · {p1}', { p0: link.sender, p1: formatGroupDate(link.date) })}</span>
                         </span>
                         <Icon name="open_in_new" className="text-outline" />
                       </a>
                     );
                   })}
                 </div>
-              ) : <p className="py-8 text-center text-sm text-on-surface-variant">No links shared yet.</p>)}
+              ) : <p className="py-8 text-center text-sm text-on-surface-variant">{tr('No links shared yet.')}</p>)}
 
               {activeTab === 'documents' && (sharedDocuments.length ? (
                 <div className="space-y-2">
@@ -395,31 +402,31 @@ function GroupInfoPanel({ conversation, onClose }: { conversation: Conversation;
                           <span className="block truncate text-sm font-semibold text-primary">{file.fileName}</span>
                           <span className="mt-0.5 block text-xs text-on-surface-variant">{file.size} · {file.sender} · {formatGroupDate(file.date)}</span>
                         </span>
-                        <a href={file.downloadUrl} download={file.fileName} aria-label={`Download ${file.fileName}`} className="rounded-full p-2 text-secondary transition hover:bg-secondary-fixed focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">
+                        <a href={file.downloadUrl} download={file.fileName} aria-label={tr('Download {p0}', { p0: file.fileName })} className="rounded-full p-2 text-secondary transition hover:bg-secondary-fixed focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">
                           <Icon name="download" />
                         </a>
                       </div>
                     );
                   })}
                 </div>
-              ) : <p className="py-8 text-center text-sm text-on-surface-variant">No documents shared yet.</p>)}
+              ) : <p className="py-8 text-center text-sm text-on-surface-variant">{tr('No documents shared yet.')}</p>)}
             </div>
           </section>
 
           <section className="border-t border-outline-variant/50 px-4 py-5">
-            <h3 className="mb-3 font-headline text-lg font-semibold text-primary">Members</h3>
+            <h3 className="mb-3 font-headline text-lg font-semibold text-primary">{tr('Members')}</h3>
             <div className="space-y-1">
               {members.map((member) => (
                 <div key={member.id} className="flex items-center gap-3 rounded-xl px-2 py-2.5">
-                  <Avatar src={member.avatar} name={member.name || 'Group member'} size={42} rounded="rounded-full" profileFrame={member.profileFrame} />
+                  <Avatar src={member.avatar} name={member.name || tr('Group member')} size={42} rounded="rounded-full" profileFrame={member.profileFrame} />
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-1.5">
                       <span className="truncate text-sm font-semibold text-primary">
-                        {member.name || 'Group member'}{member.isCurrentUser && member.name !== 'You' ? ' (You)' : ''}
+                        {member.name || tr('Group member')}{member.isCurrentUser && member.name !== tr('You') ? ` (${tr('You')})` : ''}
                       </span>
-                      {member.isAdmin && <Tag tone="blue" className="!px-1.5 !py-0.5 !text-[10px]">Admin</Tag>}
+                      {member.isAdmin && <Tag tone="blue" className="!px-1.5 !py-0.5 !text-[10px]">{tr('Admin')}</Tag>}
                     </span>
-                    <span className="mt-0.5 block truncate text-xs text-on-surface-variant">{member.universityOrRole || 'Group member'}</span>
+                    <span className="mt-0.5 block truncate text-xs text-on-surface-variant">{member.universityOrRole || tr('Group member')}</span>
                   </span>
                 </div>
               ))}
@@ -432,9 +439,9 @@ function GroupInfoPanel({ conversation, onClose }: { conversation: Conversation;
 }
 
 function accountRole(role?: string) {
-  if (role === 'faculty') return 'Faculty';
-  if (role === 'scholar') return 'Student';
-  return 'Applicant';
+  if (role === 'faculty') return tr('Faculty');
+  if (role === 'scholar') return tr('Student');
+  return tr('Applicant');
 }
 
 function ConversationThread({ conversation, onShowGroupInfo }: { conversation: Conversation; onShowGroupInfo: () => void }) {
@@ -462,22 +469,46 @@ function ConversationThread({ conversation, onShowGroupInfo }: { conversation: C
     if (!draft.trim()) return;
     reply(conversation.id, draft.trim());
     setDraft('');
-    showToast('Message sent', 'send');
+    showToast(tr('Message sent'), 'send');
+  };
+
+  const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const attach = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      showToast(tr('Files must be 10 MB or smaller.'), 'error');
+      return;
+    }
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+        reader.onerror = () => reject(reader.error ?? new Error(tr('Unable to read this file.')));
+        reader.readAsDataURL(file);
+      });
+      await uploadConversationDocument(conversation.id, { fileName: file.name, contentType: file.type || 'application/octet-stream', base64 });
+      reply(conversation.id, `📎 ${file.name}`);
+      showToast(tr('{p0} shared', { p0: file.name }), 'attach_file');
+    } catch (reason) {
+      showToast(errorMessage(reason, tr('Unable to share this file.')), 'error');
+    }
   };
 
   return (
     <div className="flex h-full min-h-[560px] flex-col">
       <div className="flex flex-wrap items-center gap-3 border-b border-outline-variant/50 p-5">
-        <Link to="/inbox" className="rounded-full p-1.5 hover:bg-surface-container-low md:hidden" aria-label="Back to inbox">
+        <Link to="/inbox" className="rounded-full p-1.5 hover:bg-surface-container-low md:hidden" aria-label={tr('Back to inbox')}>
           <Icon name="arrow_back" />
         </Link>
         <div className="min-w-0 flex-1">
           {conversation.category === 'Group' ? (
             <button type="button" onClick={onShowGroupInfo} className="flex max-w-full items-center gap-3 rounded-lg text-left transition hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">
-              <GroupPicture src={conversation.groupPicture} name={conversation.title || 'Group'} size={48} />
+              <GroupPicture src={conversation.groupPicture} name={conversation.title || tr('Group')} size={48} />
               <span className="min-w-0">
-                <span className="block truncate text-base font-semibold text-primary">{conversation.title || 'Group'}</span>
-                <span className="block truncate text-xs text-on-surface-variant">{conversation.groupMembers?.length ?? 0} members · View group info</span>
+                <span className="block truncate text-base font-semibold text-primary">{conversation.title || tr('Group')}</span>
+                <span className="block truncate text-xs text-on-surface-variant">{tr('{p0} members · View group info', { p0: conversation.groupMembers?.length ?? 0 })}</span>
               </span>
             </button>
           ) : (
@@ -520,7 +551,7 @@ function ConversationThread({ conversation, onShowGroupInfo }: { conversation: C
                   size={36}
                   profileHref={senderHref}
                   subtitle={m.isMe
-                    ? [user?.major, user?.university].filter(Boolean).join(' • ') || 'Academix community member'
+                    ? [user?.major, user?.university].filter(Boolean).join(' • ') || tr('Academix community member')
                     : conversation.fromMeta}
                   profileSubtitle={m.isMe ? undefined : conversation.contactProfileSubtitle}
                   role={senderRole}
@@ -552,32 +583,34 @@ function ConversationThread({ conversation, onShowGroupInfo }: { conversation: C
                 email={user?.email}
                 size={32}
                 profileHref="/profile"
-                subtitle={[user?.major, user?.university].filter(Boolean).join(' • ') || 'Academix community member'}
+                subtitle={[user?.major, user?.university].filter(Boolean).join(' • ') || tr('Academix community member')}
                 role={accountRole(user?.role)}
                 showName
                 nameClassName="text-xs"
                 trailing={<Tag tone="neutral" className="text-[10px]">{accountRole(user?.role)}</Tag>}
               />
-              <span>Drafted 2m ago</span>
+              <span>{tr('Drafted 2m ago')}</span>
             </div>
           )}
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={3}
-            placeholder="Write a message..."
+            placeholder={tr('Write a message...')}
             className="input resize-none"
           />
           <div className="mt-2 flex items-center gap-1">
-            <button type="button" onClick={() => showToast('Attachments are not connected yet', 'attach_file')} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low" aria-label="Attach file">
+            <input ref={attachmentInputRef} type="file" className="sr-only" onChange={(event) => void attach(event)}
+              accept=".pdf,.txt,.doc,.docx,.pptx,.xlsx,image/jpeg,image/png,image/webp,image/gif" />
+            <button type="button" onClick={() => attachmentInputRef.current?.click()} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low" aria-label={tr('Attach file')}>
               <Icon name="attach_file" />
             </button>
-            <button type="button" onClick={() => showToast('Voice notes are not connected yet', 'mic')} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low" aria-label="Record voice note">
+            <button type="button" onClick={() => showToast(tr('Voice notes are not connected yet'), 'mic')} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low" aria-label={tr('Record voice note')}>
               <Icon name="mic" />
             </button>
             <div className="flex-1" />
             <button type="submit" disabled={!draft.trim()} className="btn-primary">
-              <Icon name="send" /> Send
+              <Icon name="send" /> {tr('Send')}
             </button>
           </div>
       </form>
@@ -586,6 +619,7 @@ function ConversationThread({ conversation, onShowGroupInfo }: { conversation: C
 }
 
 export default function InboxPage() {
+  const t = useT();
   const { conversationId } = useParams();
   const navigate = useNavigate();
   const conversations = useApp((s) => s.conversations);
@@ -619,16 +653,21 @@ export default function InboxPage() {
     if (active) setMiniChatConversationId(active.id);
   }, [active?.id, setMiniChatConversationId]);
 
+  // Opening /inbox/:id directly (e.g. from a notification) loads that conversation.
+  useEffect(() => {
+    if (conversationId && !active) void useApp.getState().loadConversation(conversationId);
+  }, [conversationId, active]);
+
   return (
     <div>
       <div className="mb-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="font-headline text-3xl font-semibold text-primary">Messages</h1>
-            <p className="mt-1 text-on-surface-variant">Your messages and group conversations.</p>
+            <h1 className="font-headline text-3xl font-semibold text-primary">{t('inbox.messages', 'Messages')}</h1>
+            <p className="mt-1 text-on-surface-variant">{t('inbox.yourMessagesAndGroupConversations', 'Your messages and group conversations.')}</p>
           </div>
           <button type="button" onClick={() => setCreateGroupOpen(true)} className="btn-outline">
-            <Icon name="group_add" /> Create a group
+            <Icon name="group_add" /> {tr('Create a group')}
           </button>
         </div>
       </div>
@@ -636,7 +675,7 @@ export default function InboxPage() {
         <aside className={cx('border-r border-outline-variant/50', active && 'hidden md:block')}>
           <div className="border-b border-outline-variant/50 px-5 py-3">
             <Tag tone="blue" icon="inbox">
-              {conversationCount} {conversationCount === 1 ? 'Conversation' : 'Conversations'}
+              {conversationCount} {conversationCount === 1 ? tr('Conversation') : tr('Conversations')}
             </Tag>
           </div>
           {conversations.map((t) => (
@@ -671,7 +710,7 @@ export default function InboxPage() {
                 <button type="button" onClick={() => navigate(`/inbox/${t.id}`)} className="mt-2 block w-full text-left">
                   <span className="mt-1.5 line-clamp-2 block text-sm leading-relaxed text-on-surface-variant">"{t.preview}"</span>
                   <span className="mt-2 flex items-center justify-start gap-2 text-left">
-                    {t.unread && <span className="h-2 w-2 shrink-0 rounded-full bg-secondary" aria-label="Unread" />}
+                    {t.unread && <span className="h-2 w-2 shrink-0 rounded-full bg-secondary" aria-label={tr('Unread')} />}
                     <span className="shrink-0 text-xs text-on-surface-variant">{t.timeAgo}</span>
                   </span>
                 </button>
@@ -686,12 +725,12 @@ export default function InboxPage() {
             <div className="flex h-full min-h-[480px] flex-col items-center justify-center gap-2 p-10 text-center text-on-surface-variant">
               <Icon name={conversationId ? 'search_off' : 'forum'} className="!text-5xl text-outline-variant" />
               <p className="font-semibold text-on-surface">
-                {conversationId ? 'Conversation not found' : 'Select a conversation'}
+                {conversationId ? tr('Conversation not found') : tr('Select a conversation')}
               </p>
               <p className="text-sm">
-                {conversationId ? 'This conversation may have been removed or is no longer available.' : 'Choose a conversation to read and reply.'}
+                {conversationId ? tr('This conversation may have been removed or is no longer available.') : tr('Choose a conversation to read and reply.')}
               </p>
-              {conversationId && <Link to="/inbox" className="btn-outline mt-3">Back to messages</Link>}
+              {conversationId && <Link to="/inbox" className="btn-outline mt-3">{t('inbox.backToMessages', 'Back to messages')}</Link>}
             </div>
           )}
         </section>

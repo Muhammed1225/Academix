@@ -1,7 +1,7 @@
-import { colleges, mentorProfiles } from './mock';
+import type { DirectoryMentor } from '../catalogStore';
 import { mentorProfilePath } from './mentorRoutes';
 import { universities } from './educationOptions';
-import type { Major, MentorProfile, Post } from './types';
+import type { College, Major, MentorProfile, Post } from './types';
 
 export type SearchCategory = 'universities' | 'programmes' | 'people' | 'discussions';
 
@@ -59,7 +59,7 @@ function normalizeUniversityName(name: string) {
   return normalize(name.replace(/\s*\([^)]*\)/g, ''));
 }
 
-export function createSearchCatalog(posts: Post[]): SearchItem[] {
+export function createSearchCatalog(posts: Post[], colleges: College[], mentors: DirectoryMentor[]): SearchItem[] {
   const collegeByName = new Map<string, (typeof colleges)[number]>();
   for (const college of colleges) {
     collegeByName.set(normalizeUniversityName(college.name), college);
@@ -98,18 +98,16 @@ export function createSearchCatalog(posts: Post[]): SearchItem[] {
     })),
   );
 
-  const peopleItems: SearchItem[] = Object.values(mentorProfiles).map((mentor) => ({
+  const peopleItems: SearchItem[] = mentors.map((mentor) => ({
     id: `person:${mentor.id}`,
     category: 'people',
     title: mentor.name,
-    subtitle: `${mentor.headline} · ${mentor.location}`,
-    content: `${mentor.name} ${mentor.headline} ${mentor.degree} ${mentor.location} ${mentor.about.join(' ')} ${mentor.tracks.map((track) => `${track.title} ${track.body}`).join(' ')}`,
+    subtitle: `${mentor.field} · ${mentor.university}`,
+    content: `${mentor.name} ${mentor.field} ${mentor.major} ${mentor.university} ${mentor.bio} ${mentor.tags.join(' ')}`,
     href: mentorProfilePath(mentor.id),
     image: mentor.avatar,
-    university: 'Carnegie Mellon University',
-    location: mentor.location,
+    university: mentor.university,
     role: 'Mentor',
-    mentor,
   }));
 
   const postItems: SearchItem[] = posts.map((post) => {

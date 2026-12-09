@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 
 import { cx, Icon } from './ui';
@@ -18,14 +19,15 @@ function normalizeSearch(value: string) {
 
 export default function SearchableSelect({ label, value, onChange, options, optional = false, error, placeholder }: SearchableSelectProps) {
   const id = useId();
-  const [query, setQuery] = useState(value);
+  const [query, setQuery] = useState(tr(value));
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  const filteredOptions = options.filter((option) => normalizeSearch(option).includes(normalizeSearch(query)));
-  const inputPlaceholder = placeholder ?? `Select ${label.toLowerCase()}${optional ? ' (optional)' : ''}`;
+  const filteredOptions = options.filter((option) =>
+    normalizeSearch(tr(option)).includes(normalizeSearch(query)) || normalizeSearch(option).includes(normalizeSearch(query)));
+  const inputPlaceholder = placeholder ?? (optional ? tr('Select {p0} (optional)', { p0: label.toLowerCase() }) : tr('Select {p0}', { p0: label.toLowerCase() }));
 
   useEffect(() => {
-    if (!isOpen) setQuery(value);
+    if (!isOpen) setQuery(tr(value));
   }, [isOpen, value]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -42,18 +44,18 @@ export default function SearchableSelect({ label, value, onChange, options, opti
       chooseOption(filteredOptions[activeIndex]);
     } else if (event.key === 'Escape') {
       setIsOpen(false);
-      setQuery(value);
+      setQuery(tr(value));
     }
   };
 
   const chooseOption = (option: string) => {
-    setQuery(option);
+    setQuery(tr(option));
     onChange(option);
     setIsOpen(false);
   };
 
   return <div className="relative block min-w-0 text-sm font-semibold">
-    <label htmlFor={id}>{label}{optional && <span className="font-normal text-on-surface-variant"> (optional)</span>}</label>
+    <label htmlFor={id}>{label}{optional && <span className="font-normal text-on-surface-variant"> {tr('(optional)')}</span>}</label>
     <span className="relative mt-2 block">
     <input
       id={id}
@@ -80,7 +82,7 @@ export default function SearchableSelect({ label, value, onChange, options, opti
       }}
       onBlur={() => {
         setIsOpen(false);
-        setQuery(value);
+        setQuery(tr(value));
       }}
       onKeyDown={handleKeyDown}
       placeholder={inputPlaceholder}
@@ -99,8 +101,8 @@ export default function SearchableSelect({ label, value, onChange, options, opti
           onClick={() => chooseOption(option)}
           className={cx('cursor-pointer px-3.5 py-2 text-sm font-normal text-on-surface hover:bg-surface-container-low', index === activeIndex && 'bg-surface-container-low')}
         >
-          {option}
-        </li>) : <li role="option" aria-disabled="true" className="px-3.5 py-2 text-sm font-normal text-on-surface-variant">No results found</li>}
+          {tr(option)}
+        </li>) : <li role="option" aria-disabled="true" className="px-3.5 py-2 text-sm font-normal text-on-surface-variant">{tr('No results found')}</li>}
     </ul>}
     {error && <span id={`${id}-error`} role="alert" className="mt-1 block text-xs font-medium text-error">{error}</span>}
   </div>;

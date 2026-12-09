@@ -1,16 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { events } from '../data/mock';
 import type { Event } from '../data/types';
+import { useEvents } from '../events';
+import { tr } from '../i18n';
 import { Icon, Tag } from './ui';
 
-export function PopularEventsCarousel({ eventList = events }: { eventList?: Event[] }) {
-  const [activeSlide, setActiveSlide] = useState(0);
+const isVerified = (event: Event) => event.tag === tr('Verified AMA') || event.tag.includes('Verified');
+
+export function PopularEventsCarousel({ eventList }: { eventList?: Event[] }) {
+  const allEvents = useEvents();
+  const events = eventList ?? allEvents;
   const popularEvents = useMemo(
-    () => [...eventList].sort((first, second) => (second.attending ?? 0) - (first.attending ?? 0)).slice(0, 7),
-    [eventList],
+    () => [...events].sort((first, second) => (second.attending ?? 0) - (first.attending ?? 0)).slice(0, 7),
+    [events],
   );
+  const [activeSlide, setActiveSlide] = useState(0);
+
   const currentSlide = popularEvents.length ? activeSlide % popularEvents.length : 0;
 
   useEffect(() => {
@@ -28,15 +34,15 @@ export function PopularEventsCarousel({ eventList = events }: { eventList?: Even
   if (popularEvents.length === 0) return null;
 
   const showPrevious = () => {
-    setActiveSlide((current) => (current % popularEvents.length - 1 + popularEvents.length) % popularEvents.length);
+    setActiveSlide((current) => (current - 1 + popularEvents.length) % popularEvents.length);
   };
   const showNext = () => {
-    setActiveSlide((current) => (current % popularEvents.length + 1) % popularEvents.length);
+    setActiveSlide((current) => (current + 1) % popularEvents.length);
   };
 
   return (
     <section
-      aria-label="Most popular upcoming events"
+      aria-label={tr('Most popular upcoming events')}
       aria-roledescription="carousel"
       className="relative overflow-hidden rounded-xl border border-secondary-fixed bg-gradient-to-br from-primary-container via-secondary/80 to-[#86c7ce] text-white"
     >
@@ -52,16 +58,16 @@ export function PopularEventsCarousel({ eventList = events }: { eventList?: Even
             key={event.id}
             className="relative flex min-h-[330px] w-full shrink-0 items-center px-14 py-8 sm:px-20 md:px-24"
             aria-roledescription="slide"
-            aria-label={`${index + 1} of ${popularEvents.length}`}
+            aria-label={tr('{p0} of {p1}', { p0: index + 1, p1: popularEvents.length })}
           >
             <Link
               to={`/events/${event.id}`}
-              aria-label={`Open ${event.title} event details`}
+              aria-label={tr('Open {p0} event details', { p0: event.title })}
               className="absolute inset-0 z-10 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
             />
             <div className="max-w-4xl">
               <div className="mb-3 flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-primary">Popular upcoming event</span>
+                <span className="rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-primary">{tr('Popular upcoming event')}</span>
                 <Tag tone="neutral">{event.tag}</Tag>
               </div>
               <h2 className="font-headline text-3xl font-semibold leading-tight text-white sm:text-4xl">
@@ -76,7 +82,7 @@ export function PopularEventsCarousel({ eventList = events }: { eventList?: Even
                 <span className="flex items-center gap-2">
                   <Icon name="location_on" className="!text-[18px]" /> {event.location}
                 </span>
-                {event.attending !== undefined && <span>{event.attending} attending</span>}
+                {event.attending !== undefined && <span>{tr('{p0} attending', { p0: event.attending })}</span>}
               </div>
             </div>
           </article>
@@ -87,7 +93,7 @@ export function PopularEventsCarousel({ eventList = events }: { eventList?: Even
           <button
             type="button"
             onClick={showPrevious}
-            aria-label="Previous featured event"
+            aria-label={tr('Previous featured event')}
             className="absolute left-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-primary shadow-float transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
           >
             <Icon name="chevron_left" />
@@ -95,7 +101,7 @@ export function PopularEventsCarousel({ eventList = events }: { eventList?: Even
           <button
             type="button"
             onClick={showNext}
-            aria-label="Next featured event"
+            aria-label={tr('Next featured event')}
             className="absolute right-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-primary shadow-float transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
           >
             <Icon name="chevron_right" />
@@ -113,17 +119,17 @@ export function EventCard({ event }: { event: Event }) {
   return (
     <Link
       to={`/events/${event.id}`}
-      aria-label={`View event: ${event.title}`}
+      aria-label={tr('View event: {p0}', { p0: event.title })}
       className="block rounded-xl border border-secondary-fixed bg-surface-container-low p-4 transition hover:border-secondary hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-semibold text-secondary">{event.time}</span>
-        <Tag tone={event.tag.includes('Verified') ? 'green' : 'neutral'}>{event.tag}</Tag>
+        <Tag tone={isVerified(event) ? 'green' : 'neutral'}>{event.tag}</Tag>
       </div>
       <div className="mt-2 font-semibold text-primary">{event.title}</div>
       <div className="mt-1 text-xs text-on-surface-variant">{event.host}</div>
       {event.attending !== undefined && (
-        <div className="mt-3 text-xs font-medium text-secondary">{event.attending} attending</div>
+        <div className="mt-3 text-xs font-medium text-secondary">{tr('{p0} attending', { p0: event.attending })}</div>
       )}
     </Link>
   );
@@ -133,7 +139,7 @@ export function EventListingCard({ event }: { event: Event }) {
   return (
     <Link
       to={`/events/${event.id}`}
-      aria-label={`View event: ${event.title}`}
+      aria-label={tr('View event: {p0}', { p0: event.title })}
       className="card group flex h-full min-h-[498px] flex-col overflow-hidden text-left transition hover:-translate-y-0.5 hover:shadow-float focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary"
     >
       <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-primary-container via-secondary/80 to-[#86c7ce]">
@@ -162,19 +168,21 @@ export function EventListingCard({ event }: { event: Event }) {
 }
 
 export function UpcomingEventsPanel() {
+  const events = useEvents();
   return (
     <section className="card p-5" aria-labelledby="upcoming-events-heading">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 id="upcoming-events-heading" className="font-headline text-xl font-semibold text-primary">
           <Link to="/events" className="hover:text-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">
-            Upcoming Events
+            {tr('Upcoming Events')}
           </Link>
         </h2>
         <Link to="/events" className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-secondary hover:underline">
-          View all <Icon name="arrow_forward" className="!text-sm" />
+          {tr('View all')} <Icon name="arrow_forward" className="!text-sm" />
         </Link>
       </div>
       <div className="space-y-3">
+        {events.length === 0 && <p className="text-sm text-on-surface-variant">{tr('No upcoming events right now.')}</p>}
         {events.slice(0, 2).map((event) => <EventCard key={event.id} event={event} />)}
       </div>
     </section>

@@ -17,6 +17,8 @@ import OwnProfilePage, { RoleChangePage } from './pages/OwnProfilePage';
 import UniversityJoinedPage from './pages/UniversityJoinedPage';
 import { loadAuthSession } from './authService';
 import { useApp } from './store';
+import { useCatalog } from './catalogStore';
+import { useI18n } from './i18n';
 import AdmissionResultsPage from './pages/AdmissionResultsPage';
 import NotificationsPage from './pages/NotificationsPage';
 import MentorsPage from './pages/MentorsPage';
@@ -41,6 +43,30 @@ function ScrollToTop() {
 
 export default function App() {
   const setSignedIn = useApp((s) => s.setSignedIn);
+  const signedIn = useApp((s) => s.signedIn);
+  // Re-mount pages when the language changes so every translated string is read again.
+  const culture = useI18n((s) => s.culture);
+  const resourcesLoaded = useI18n((s) => s.loaded);
+
+  useEffect(() => {
+    void useI18n.getState().init();
+    void useCatalog.getState().load();
+    void useApp.getState().loadFeed();
+  }, []);
+
+  // Times like "5m ago" are formatted when data loads, so reload it in the new language.
+  useEffect(() => {
+    if (!resourcesLoaded) return;
+    void useApp.getState().loadFeed();
+    void useApp.getState().loadConversations();
+  }, [culture, resourcesLoaded]);
+
+  // New messages arrive through polling until the API gets a push channel.
+  useEffect(() => {
+    if (!signedIn) return;
+    const timer = window.setInterval(() => void useApp.getState().loadConversations(), 15000);
+    return () => window.clearInterval(timer);
+  }, [signedIn]);
 
   useEffect(() => {
     let active = true;
@@ -57,7 +83,7 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
-      <Routes>
+      <Routes key={`${culture}-${resourcesLoaded}`}>
         <Route path="auth" element={<AuthPage />} />
         <Route path="subscription" element={<SubscriptionPage />} />
         <Route path="checkout" element={<CheckoutPage />} />

@@ -1,9 +1,10 @@
 import { useEffect, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 
-import { BRAND } from '../data/mock';
+import { BRAND } from '../data/brand';
 import { profileFrames } from '../data/profileFrames';
 import { verificationLabel, type Person, type Verification } from '../data/types';
+import { tr } from '../i18n';
 
 export function cx(...classes: (string | false | null | undefined)[]) {
   return classes.filter(Boolean).join(' ');
@@ -115,7 +116,7 @@ export function VerificationBadge({ verification, label }: { verification: Verif
   return (
     <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold', s.cls)}>
       <Icon name={s.icon} fill className="!text-[13px]" />
-      {label ?? verificationLabel[verification]}
+      {tr(label ?? verificationLabel[verification])}
     </span>
   );
 }

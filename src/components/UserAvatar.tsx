@@ -1,3 +1,4 @@
+import { tr, trParts } from '../i18n';
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
@@ -196,8 +197,8 @@ export default function UserAvatar({
       {showStatus && (
         <span
           role="img"
-          aria-label={isOnline ? 'Online' : 'Offline'}
-          title={isOnline ? 'Online' : 'Offline'}
+          aria-label={isOnline ? tr('Online') : tr('Offline')}
+          title={isOnline ? tr('Online') : tr('Offline')}
           className={cx(
             'absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white',
             isOnline ? 'bg-emerald-500' : 'bg-slate-400',
@@ -213,7 +214,7 @@ export default function UserAvatar({
       {showName && (
         <span className="min-w-0 flex-1">
           <span title={safeName} className={cx('block font-semibold text-primary', wrapIdentityText ? 'break-words' : 'truncate', nameClassName)}>{safeName}</span>
-          {subtitle && <span title={subtitle} className={cx('block text-xs font-normal text-on-surface-variant', wrapIdentityText ? 'break-words' : 'truncate', subtitleClassName)}>{subtitle}</span>}
+          {subtitle && <span title={trParts(subtitle)} className={cx('block text-xs font-normal text-on-surface-variant', wrapIdentityText ? 'break-words' : 'truncate', subtitleClassName)}>{trParts(subtitle)}</span>}
         </span>
       )}
       {trailing}
@@ -237,7 +238,7 @@ export default function UserAvatar({
       {profileHref ? (
         <Link
           to={profileHref}
-          aria-label={`View ${safeName}'s profile`}
+          aria-label={tr("View {p0}'s profile", { p0: safeName })}
           onClick={(event) => event.stopPropagation()}
           className={cx(
             'inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary',
@@ -255,7 +256,7 @@ export default function UserAvatar({
         <div
           ref={popoverRef}
           role="dialog"
-          aria-label={`${safeName} profile preview`}
+          aria-label={tr('{p0} profile preview', { p0: safeName })}
           onMouseEnter={() => {
             if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
           }}
@@ -270,11 +271,11 @@ export default function UserAvatar({
               {verification && <VerificationBadge verification={verification} label={badge} />}
             </span>
           </div>
-          {role && <p className="mt-2 text-xs font-medium text-on-surface">{role}</p>}
-          <p title={profileSubtitle ?? subtitle} className="mt-1 line-clamp-2 text-xs text-on-surface-variant">{profileSubtitle ?? subtitle ?? 'Academix community member'}</p>
+          {role && <p className="mt-2 text-xs font-medium text-on-surface">{trParts(role)}</p>}
+          <p title={trParts(profileSubtitle ?? subtitle)} className="mt-1 line-clamp-2 text-xs text-on-surface-variant">{profileSubtitle ?? subtitle ? trParts(profileSubtitle ?? subtitle) : tr('Academix community member')}</p>
           <div className="mt-3 flex gap-2">
             <Link to={profileHref} onClick={() => setPopoverPosition(null)} className="btn-outline flex-1 justify-center !px-2 !py-2 text-xs">
-              <Icon name="person" />{isCurrentUser ? 'Edit Profile' : 'View Profile'}
+              <Icon name="person" />{isCurrentUser ? tr('Edit Profile') : tr('View Profile')}
             </Link>
             {messagePerson && !isCurrentUser && (
               <button
@@ -282,7 +283,7 @@ export default function UserAvatar({
                 onClick={message}
                 className="btn-primary flex-1 justify-center !px-2 !py-2 text-xs"
               >
-                <Icon name="mail" />Message
+                <Icon name="mail" />{tr('Message')}
               </button>
             )}
           </div>

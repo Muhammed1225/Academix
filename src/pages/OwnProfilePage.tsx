@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useT, tr, trParts } from '../i18n';
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 
 import PostCard from '../components/PostCard';
@@ -19,30 +20,34 @@ import {
 import { saveProfile } from '../authService';
 import { majors as majorOptions, universities, universityNameForId, universityOptionId } from '../data/educationOptions';
 import { defaultInterestEmoji, interestEmojis, interests as interestOptions } from '../data/interestOptions';
-import { people } from '../data/mock';
+import { fetchFeed } from '../contentService';
+import { sendConnectionRequest } from '../connectionService';
+import { errorMessage } from '../api';
+import { searchPeople } from '../peopleService';
+import type { Person, Post } from '../data/types';
 import { displayName } from '../data/userIdentity';
 import { useApp, type AuthenticatedUser, type ProfileBannerBackground } from '../store';
 import { SocialNetworksEditor, SocialNetworksProfileControl, type SocialNetworks } from '../components/SocialNetworks';
 
 const bannerBackgrounds: { id: ProfileBannerBackground; label: string; background: string }[] = [
-  { id: 'academix', label: 'Academix blue', background: 'linear-gradient(135deg, #315f91, #5aa6ad, #86c7ce)' },
-  { id: 'deep-blue', label: 'Deep blue', background: 'linear-gradient(135deg, #172554, #1d4ed8, #60a5fa)' },
-  { id: 'ocean-teal', label: 'Ocean teal', background: 'linear-gradient(135deg, #134e4a, #0f766e, #5eead4)' },
-  { id: 'purple', label: 'Purple', background: 'linear-gradient(135deg, #3b0764, #7e22ce, #c084fc)' },
-  { id: 'sunset-orange', label: 'Sunset orange', background: 'linear-gradient(135deg, #7c2d12, #ea580c, #fdba74)' },
-  { id: 'emerald-green', label: 'Emerald green', background: 'linear-gradient(135deg, #064e3b, #059669, #6ee7b7)' },
-  { id: 'rose-pink', label: 'Rose pink', background: 'linear-gradient(135deg, #881337, #e11d48, #fda4af)' },
-  { id: 'slate-gray', label: 'Slate gray', background: 'linear-gradient(135deg, #1e293b, #64748b, #cbd5e1)' },
-  { id: 'midnight-dark', label: 'Midnight dark', background: 'linear-gradient(135deg, #020617, #111827, #334155)' },
-  { id: 'sky-blue', label: 'Sky blue', background: 'linear-gradient(135deg, #075985, #0ea5e9, #bae6fd)' },
-  { id: 'indigo', label: 'Indigo', background: 'linear-gradient(135deg, #312e81, #4f46e5, #a5b4fc)' },
-  { id: 'lavender', label: 'Lavender', background: 'linear-gradient(135deg, #581c87, #a855f7, #e9d5ff)' },
-  { id: 'coral', label: 'Coral', background: 'linear-gradient(135deg, #9f1239, #fb7185, #fecdd3)' },
-  { id: 'amber', label: 'Amber', background: 'linear-gradient(135deg, #78350f, #f59e0b, #fde68a)' },
-  { id: 'forest-green', label: 'Forest green', background: 'linear-gradient(135deg, #14532d, #16a34a, #bbf7d0)' },
-  { id: 'mint', label: 'Mint', background: 'linear-gradient(135deg, #115e59, #2dd4bf, #ccfbf1)' },
-  { id: 'berry', label: 'Berry', background: 'linear-gradient(135deg, #701a75, #c026d3, #f0abfc)' },
-  { id: 'copper', label: 'Copper', background: 'linear-gradient(135deg, #431407, #c2410c, #fdba74)' },
+  { id: 'academix', get label() { return tr('Academix blue'); }, background: 'linear-gradient(135deg, #315f91, #5aa6ad, #86c7ce)' },
+  { id: 'deep-blue', get label() { return tr('Deep blue'); }, background: 'linear-gradient(135deg, #172554, #1d4ed8, #60a5fa)' },
+  { id: 'ocean-teal', get label() { return tr('Ocean teal'); }, background: 'linear-gradient(135deg, #134e4a, #0f766e, #5eead4)' },
+  { id: 'purple', get label() { return tr('Purple'); }, background: 'linear-gradient(135deg, #3b0764, #7e22ce, #c084fc)' },
+  { id: 'sunset-orange', get label() { return tr('Sunset orange'); }, background: 'linear-gradient(135deg, #7c2d12, #ea580c, #fdba74)' },
+  { id: 'emerald-green', get label() { return tr('Emerald green'); }, background: 'linear-gradient(135deg, #064e3b, #059669, #6ee7b7)' },
+  { id: 'rose-pink', get label() { return tr('Rose pink'); }, background: 'linear-gradient(135deg, #881337, #e11d48, #fda4af)' },
+  { id: 'slate-gray', get label() { return tr('Slate gray'); }, background: 'linear-gradient(135deg, #1e293b, #64748b, #cbd5e1)' },
+  { id: 'midnight-dark', get label() { return tr('Midnight dark'); }, background: 'linear-gradient(135deg, #020617, #111827, #334155)' },
+  { id: 'sky-blue', get label() { return tr('Sky blue'); }, background: 'linear-gradient(135deg, #075985, #0ea5e9, #bae6fd)' },
+  { id: 'indigo', get label() { return tr('Indigo'); }, background: 'linear-gradient(135deg, #312e81, #4f46e5, #a5b4fc)' },
+  { id: 'lavender', get label() { return tr('Lavender'); }, background: 'linear-gradient(135deg, #581c87, #a855f7, #e9d5ff)' },
+  { id: 'coral', get label() { return tr('Coral'); }, background: 'linear-gradient(135deg, #9f1239, #fb7185, #fecdd3)' },
+  { id: 'amber', get label() { return tr('Amber'); }, background: 'linear-gradient(135deg, #78350f, #f59e0b, #fde68a)' },
+  { id: 'forest-green', get label() { return tr('Forest green'); }, background: 'linear-gradient(135deg, #14532d, #16a34a, #bbf7d0)' },
+  { id: 'mint', get label() { return tr('Mint'); }, background: 'linear-gradient(135deg, #115e59, #2dd4bf, #ccfbf1)' },
+  { id: 'berry', get label() { return tr('Berry'); }, background: 'linear-gradient(135deg, #701a75, #c026d3, #f0abfc)' },
+  { id: 'copper', get label() { return tr('Copper'); }, background: 'linear-gradient(135deg, #431407, #c2410c, #fdba74)' },
 ];
 
 function isCustomBannerColor(value: string): value is `#${string}` {
@@ -71,7 +76,7 @@ function BannerImageCropper({
     <div
       role="group"
       className="mt-4 aspect-[3/1] touch-none cursor-move overflow-hidden rounded-xl bg-surface-container-low"
-      aria-label="Drag image to reposition banner crop, then use the zoom slider"
+      aria-label={tr('Drag image to reposition banner crop, then use the zoom slider')}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
@@ -138,7 +143,7 @@ function BackgroundOptions({
           type="color"
           value={selected && isCustomBannerColor(selected) ? selected : '#0B5BD3'}
           disabled={disabled}
-          aria-label="Choose a custom solid color"
+          aria-label={tr('Choose a custom solid color')}
           onChange={(event) => {
             if (isCustomBannerColor(event.currentTarget.value)) onSelect(event.currentTarget.value);
           }}
@@ -154,7 +159,7 @@ function BackgroundOptions({
             </span>
           </span>
         )}
-        <span className="sr-only">Custom solid color</span>
+        <span className="sr-only">{tr('Custom solid color')}</span>
       </label>
     </div>
   );
@@ -212,12 +217,12 @@ function BackgroundPickerPanel({
   return (
     <section role="dialog" aria-modal={modal} aria-labelledby={titleId} className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl border border-outline-variant/50 bg-white p-5 shadow-float sm:max-h-none sm:overflow-visible">
       <div className="flex items-center justify-between gap-3">
-        <h2 id={titleId} className="font-body text-lg font-semibold text-primary">Change background</h2>
-        <button type="button" disabled={disabled} onClick={onClose} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low disabled:cursor-wait" aria-label="Close background picker">
+        <h2 id={titleId} className="font-body text-lg font-semibold text-primary">{tr('Change background')}</h2>
+        <button type="button" disabled={disabled} onClick={onClose} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low disabled:cursor-wait" aria-label={tr('Close background picker')}>
           <Icon name="close" />
         </button>
       </div>
-      <div role="tablist" aria-label="Background type" className="mt-4 flex border-b border-outline-variant/50">
+      <div role="tablist" aria-label={tr('Background type')} className="mt-4 flex border-b border-outline-variant/50">
         <button
           type="button"
           id={colorsTabId}
@@ -229,7 +234,7 @@ function BackgroundPickerPanel({
           onKeyDown={handleTabKeyDown}
           className={`flex-1 border-b-2 px-3 py-2 text-sm font-semibold transition-colors ${activeTab === 'colors' ? 'border-secondary text-secondary' : 'border-transparent text-on-surface-variant hover:text-primary'}`}
         >
-          Colors
+          {tr('Colors')}
         </button>
         <button
           type="button"
@@ -242,28 +247,28 @@ function BackgroundPickerPanel({
           onKeyDown={handleTabKeyDown}
           className={`flex-1 border-b-2 px-3 py-2 text-sm font-semibold transition-colors ${activeTab === 'image' ? 'border-secondary text-secondary' : 'border-transparent text-on-surface-variant hover:text-primary'}`}
         >
-          Upload image
+          {tr('Upload image')}
         </button>
       </div>
       {activeTab === 'colors' ? (
         <div id={`${colorsTabId}-panel`} role="tabpanel" aria-labelledby={colorsTabId}>
-          <p className="mt-3 text-sm text-on-surface-variant">Choose a gradient or solid color for your profile banner.</p>
+          <p className="mt-3 text-sm text-on-surface-variant">{tr('Choose a gradient or solid color for your profile banner.')}</p>
           <BackgroundOptions selected={selectedImage ? null : selected} disabled={disabled} onSelect={onSelect} />
         </div>
       ) : (
         <div id={`${imageTabId}-panel`} role="tabpanel" aria-labelledby={imageTabId} className="mt-4">
           <div className="mb-3 rounded-xl bg-surface-container-low px-3.5 py-3 text-sm text-on-surface-variant">
-            <p className="mb-1.5 font-semibold text-primary">Image requirements</p>
+            <p className="mb-1.5 font-semibold text-primary">{tr('Image requirements')}</p>
             <ul className="space-y-1">
-              <li>Recommended size: 1500 × 500 px (3:1 ratio)</li>
-              <li>Minimum size: 1200 × 400 px</li>
-              <li>Maximum file size: 5 MB</li>
-              <li>Allowed formats: JPG, PNG, WebP</li>
+              <li>{tr('Recommended size: 1500 × 500 px (3:1 ratio)')}</li>
+              <li>{tr('Minimum size: 1200 × 400 px')}</li>
+              <li>{tr('Maximum file size: 5 MB')}</li>
+              <li>{tr('Allowed formats: JPG, PNG, WebP')}</li>
             </ul>
           </div>
           <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-outline-variant bg-surface-container-low/50 px-4 py-5 text-center transition hover:border-secondary hover:bg-surface-container-low">
             <Icon name="add_photo_alternate" className="text-secondary" />
-            <span className="text-sm font-semibold text-primary">{selectedImage ? 'Choose a different image' : 'Choose a banner image'}</span>
+            <span className="text-sm font-semibold text-primary">{selectedImage ? tr('Choose a different image') : tr('Choose a banner image')}</span>
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -274,10 +279,10 @@ function BackgroundPickerPanel({
                 if (file) onUpload(file);
               }}
               className="sr-only"
-              aria-label="Upload banner image"
+              aria-label={tr('Upload banner image')}
             />
           </label>
-          {selectedImage && <p className="mt-2 text-xs text-on-surface-variant">A banner image is selected.</p>}
+          {selectedImage && <p className="mt-2 text-xs text-on-surface-variant">{tr('A banner image is selected.')}</p>}
           {error && (
             <p role="alert" className="mt-2 flex items-start gap-1.5 text-sm text-error">
               <Icon name="error" className="mt-0.5 shrink-0 !text-[18px]" />
@@ -293,7 +298,7 @@ function BackgroundPickerPanel({
                 onPositionChange={onImagePositionChange}
               />
               <label className="mt-3 block text-sm font-medium text-on-surface">
-                Zoom
+                {tr('Zoom')}
                 <input
                   type="range"
                   min="1"
@@ -303,11 +308,11 @@ function BackgroundPickerPanel({
                   disabled={disabled}
                   onChange={(event) => onImageZoomChange(Number(event.currentTarget.value))}
                   className="mt-2 w-full accent-secondary"
-                  aria-label="Zoom banner image"
+                  aria-label={tr('Zoom banner image')}
                 />
               </label>
               <button type="button" disabled={disabled} onClick={onRemoveImage} className="mt-2 text-sm font-semibold text-error hover:underline disabled:cursor-wait">
-                Remove image
+                {tr('Remove image')}
               </button>
             </>
           )}
@@ -315,14 +320,14 @@ function BackgroundPickerPanel({
       )}
       <div className="mt-4 flex items-center justify-between gap-3">
         <button type="button" disabled={disabled} onClick={onReset} className="text-sm font-semibold text-secondary hover:underline disabled:cursor-wait">
-          Reset to default
+          {tr('Reset to default')}
         </button>
         <div className="flex gap-2">
           <button type="button" disabled={disabled} onClick={onClose} className="btn-outline !h-9 !px-3 text-sm disabled:cursor-wait">
-            Cancel
+            {tr('Cancel')}
           </button>
           <button type="button" disabled={disabled || !hasChanges} onClick={onSave} className="btn-primary !h-9 !px-3 text-sm disabled:cursor-not-allowed">
-            Save
+            {tr('Save')}
           </button>
         </div>
       </div>
@@ -332,7 +337,7 @@ function BackgroundPickerPanel({
           <span>{error}</span>
         </p>
       )}
-      {disabled && <p role="status" className="mt-3 text-sm text-on-surface-variant">Saving background…</p>}
+      {disabled && <p role="status" className="mt-3 text-sm text-on-surface-variant">{tr('Saving background…')}</p>}
     </section>
   );
 }
@@ -340,16 +345,16 @@ function BackgroundPickerPanel({
 type Role = Exclude<AuthenticatedUser['role'], 'mentor'>;
 
 const roles: { id: Role; label: string; icon: string }[] = [
-  { id: 'scholar', label: 'Student / Scholar', icon: 'school' },
-  { id: 'prospective', label: 'Prospective', icon: 'person_search' },
-  { id: 'faculty', label: 'Faculty Representative', icon: 'account_balance' },
+  { id: 'scholar', get label() { return tr('Student / Scholar'); }, icon: 'school' },
+  { id: 'prospective', get label() { return tr('Prospective'); }, icon: 'person_search' },
+  { id: 'faculty', get label() { return tr('Faculty Representative'); }, icon: 'account_balance' },
 ];
 
 function readImage(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Unable to read the selected image.'));
-    reader.onerror = () => reject(reader.error ?? new Error('Unable to read the selected image.'));
+    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error(tr('Unable to read the selected image.')));
+    reader.onerror = () => reject(reader.error ?? new Error(tr('Unable to read the selected image.')));
     reader.readAsDataURL(file);
   });
 }
@@ -358,7 +363,7 @@ function getImageDimensions(src: string) {
   return new Promise<{ width: number; height: number }>((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
-    image.onerror = () => reject(new Error('Unable to load the selected image.'));
+    image.onerror = () => reject(new Error(tr('Unable to load the selected image.')));
     image.src = src;
   });
 }
@@ -382,7 +387,7 @@ function biographyForEditor(biography: string) {
 }
 
 function roleLabel(role: AuthenticatedUser['role']) {
-  return role === 'mentor' ? 'Mentor' : roles.find((item) => item.id === role)?.label ?? role;
+  return role === 'mentor' ? tr('Mentor') : roles.find((item) => item.id === role)?.label ?? role;
 }
 
 export function RoleChangePage() {
@@ -453,41 +458,41 @@ export function RoleChangePage() {
         } : {}),
       });
       if (!result.ok || !result.user) {
-        setError(result.error ?? 'Unable to change your role. Please try again.');
+        setError(result.error ?? tr('Unable to change your role. Please try again.'));
         return;
       }
       setAuthenticatedUser(result.user);
       showToast(result.user.verificationStatus === 'pending'
-        ? 'Your role has been updated; verification review is pending'
-        : 'Your role has been updated');
+        ? tr('Your role has been updated; verification review is pending')
+        : tr('Your role has been updated'));
       navigate('/', { replace: true });
     } catch {
-      setError('Unable to reach the profile service. Please try again.');
+      setError(tr('Unable to reach the profile service. Please try again.'));
     } finally {
       setSaving(false);
     }
   };
 
-  if (!authChecked) return <div role="status" className="card mx-auto max-w-3xl p-8 text-center text-on-surface-variant">Loading your account…</div>;
+  if (!authChecked) return <div role="status" className="card mx-auto max-w-3xl p-8 text-center text-on-surface-variant">{tr('Loading your account…')}</div>;
   if (!user) return <Navigate to="/auth" replace />;
 
   return (
     <div className="mx-auto max-w-4xl">
       <button type="button" onClick={() => navigate('/profile?edit=true')} className="btn-ghost mb-5">
-        <Icon name="arrow_back" /> Back to Edit Profile
+        <Icon name="arrow_back" /> {tr('Back to Edit Profile')}
       </button>
       <section className="card p-5 sm:p-8">
         <div>
-          <p className="eyebrow text-secondary">Account details</p>
-          <h1 ref={headingRef} tabIndex={-1} id="change-role-title" className="mt-1 font-headline text-2xl font-semibold text-primary sm:text-3xl">Change my role</h1>
-          <p className="mt-2 text-sm text-on-surface-variant">Choose how you participate in the Academix community.</p>
+          <p className="eyebrow text-secondary">{tr('Account details')}</p>
+          <h1 ref={headingRef} tabIndex={-1} id="change-role-title" className="mt-1 font-headline text-2xl font-semibold text-primary sm:text-3xl">{tr('Change my role')}</h1>
+          <p className="mt-2 text-sm text-on-surface-variant">{tr('Choose how you participate in the Academix community.')}</p>
         </div>
         <p className="mt-5 rounded-xl bg-surface-container-low px-3.5 py-3 text-sm font-medium text-on-surface">
-          Current role: <span className="font-semibold">{roleLabel(user.role)}</span>
+          {tr('Current role:')} <span className="font-semibold">{roleLabel(user.role)}</span>
         </p>
         <form onSubmit={(event) => void submit(event)} className="mt-6 space-y-6">
           <fieldset>
-            <legend className="mb-3 text-sm font-semibold">Select a new role</legend>
+            <legend className="mb-3 text-sm font-semibold">{tr('Select a new role')}</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               {roles.filter((role) => role.id !== user.role).map((role) => (
                 <button
@@ -521,22 +526,22 @@ export function RoleChangePage() {
           </fieldset>
           {selectedRole && (
             <div className="space-y-4">
-              <p className="text-sm text-on-surface-variant">Update the details required for your new role. Your name, email, and password will remain unchanged.</p>
+              <p className="text-sm text-on-surface-variant">{tr('Update the details required for your new role. Your name, email, and password will remain unchanged.')}</p>
               {selectedRole === 'prospective' ? (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <SearchableSelect label="Dream University" value={university} onChange={setUniversity} options={universities} optional />
-                  <SearchableSelect label="Dream Major" value={major} onChange={setMajor} options={majorOptions} optional />
+                  <SearchableSelect label={tr('Dream University')} value={university} onChange={setUniversity} options={universities} optional />
+                  <SearchableSelect label={tr('Dream Major')} value={major} onChange={setMajor} options={majorOptions} optional />
                 </div>
               ) : (
                 <>
                   <div className={`grid gap-4 ${selectedRole === 'scholar' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
-                    <SearchableSelect label="University" value={university} onChange={setUniversity} options={universities} />
-                    <SearchableSelect label={selectedRole === 'faculty' ? 'Major / Subject taught' : 'Major'} value={major} onChange={setMajor} options={majorOptions} />
+                    <SearchableSelect label={tr('University')} value={university} onChange={setUniversity} options={universities} />
+                    <SearchableSelect label={selectedRole === 'faculty' ? tr('Major / Subject taught') : tr('Major')} value={major} onChange={setMajor} options={majorOptions} />
                     {selectedRole === 'scholar' && (
                       <label className="block text-sm font-semibold">
-                        Graduation year
+                        {tr('Graduation year')}
                         <select value={graduationYear} onChange={(event) => setGraduationYear(event.target.value)} className="input mt-2">
-                          <option value="">Select graduation year</option>
+                          <option value="">{tr('Select graduation year')}</option>
                           {Array.from({ length: 32 }, (_, index) => String(2000 + index)).map((year) => <option key={year} value={year}>{year}</option>)}
                         </select>
                       </label>
@@ -570,9 +575,9 @@ export function RoleChangePage() {
           )}
           {error && <p role="alert" className="text-sm font-medium text-error">{error}</p>}
           <div className="flex flex-col-reverse justify-end gap-2 border-t border-outline-variant/50 pt-5 sm:flex-row">
-            <button type="button" onClick={() => navigate('/profile?edit=true')} className="btn-ghost">Cancel</button>
+            <button type="button" onClick={() => navigate('/profile?edit=true')} className="btn-ghost">{tr('Cancel')}</button>
             <button type="submit" disabled={!formValid || saving} className="btn-primary disabled:cursor-not-allowed disabled:opacity-50">
-              {saving ? 'Saving…' : 'Save'} <Icon name="check" />
+              {saving ? tr('Saving…') : tr('Save')} <Icon name="check" />
             </button>
           </div>
         </form>
@@ -667,14 +672,14 @@ function ProfileEditor({ user, onClose }: { user: AuthenticatedUser; onClose: ()
         } : {}),
       });
       if (!result.ok || !result.user) {
-        setRequestError(result.error ?? 'Unable to submit your Gold verification request. Please try again.');
+        setRequestError(result.error ?? tr('Unable to submit your Gold verification request. Please try again.'));
         return;
       }
       setAuthenticatedUser(result.user);
       setRequestSubmitted(true);
-      showToast('Gold verification request submitted successfully');
+      showToast(tr('Gold verification request submitted successfully'));
     } catch {
-      setRequestError('Unable to reach the profile service. Please try again.');
+      setRequestError(tr('Unable to reach the profile service. Please try again.'));
     } finally {
       setRequestSaving(false);
     }
@@ -685,14 +690,14 @@ function ProfileEditor({ user, onClose }: { user: AuthenticatedUser; onClose: ()
     event.currentTarget.value = '';
     if (!file) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setError('Choose a JPG, PNG, or WebP image no larger than 5 MB.');
+      setError(tr('Choose a JPG, PNG, or WebP image no larger than 5 MB.'));
       return;
     }
     try {
       setPhoto(await readImage(file));
       setError('');
     } catch {
-      setError('Unable to read the selected image. Please try another one.');
+      setError(tr('Unable to read the selected image. Please try another one.'));
     }
   };
 
@@ -727,13 +732,13 @@ function ProfileEditor({ user, onClose }: { user: AuthenticatedUser; onClose: ()
           socialNetworks: profileSocialNetworks,
       });
       if (!result.ok || !result.user) {
-        setError(result.error ?? 'Unable to save your profile. Please try again.');
+        setError(result.error ?? tr('Unable to save your profile. Please try again.'));
         return;
       }
       setAuthenticatedUser({ ...result.user, socialNetworks: profileSocialNetworks });
       onClose();
     } catch {
-      setError('Unable to reach the profile service. Please try again.');
+      setError(tr('Unable to reach the profile service. Please try again.'));
     } finally {
       setSaving(false);
     }
@@ -744,32 +749,32 @@ function ProfileEditor({ user, onClose }: { user: AuthenticatedUser; onClose: ()
       <section role="dialog" aria-modal="true" aria-labelledby="edit-profile-title" className="my-auto max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-float sm:p-7">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="eyebrow text-secondary">Account details</p>
-            <h2 id="edit-profile-title" className="mt-1 font-headline text-2xl font-semibold text-primary">Edit your profile</h2>
+            <p className="eyebrow text-secondary">{tr('Account details')}</p>
+            <h2 id="edit-profile-title" className="mt-1 font-headline text-2xl font-semibold text-primary">{tr('Edit your profile')}</h2>
           </div>
-          <button type="button" onClick={onClose} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low" aria-label="Close profile editor"><Icon name="close" /></button>
+          <button type="button" onClick={onClose} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low" aria-label={tr('Close profile editor')}><Icon name="close" /></button>
         </div>
         <form onSubmit={(event) => void save(event)} className="mt-6 space-y-4">
           <div className="flex items-center gap-4">
             <Avatar src={photo || undefined} name={name} size={72} rounded="rounded-full" profileFrame={canUseProfileFrames(user) ? profileFrame : undefined} />
             <div className="flex flex-wrap gap-2">
-              <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void choosePhoto(event)} className="sr-only" aria-label="Choose profile picture" />
-              <button type="button" onClick={() => photoInput.current?.click()} className="btn-outline !h-9 !px-3 text-sm">{photo ? 'Change photo' : 'Add photo'}</button>
+              <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void choosePhoto(event)} className="sr-only" aria-label={tr('Choose profile picture')} />
+              <button type="button" onClick={() => photoInput.current?.click()} className="btn-outline !h-9 !px-3 text-sm">{photo ? tr('Change photo') : tr('Add photo')}</button>
               <button
                 type="button"
                 onClick={() => canUseProfileFrames(user) ? setFramesOpen(true) : navigate('/subscription?source=profile')}
                 className="relative inline-flex h-9 items-center gap-1.5 rounded-lg border border-gold/40 bg-gold-container/40 px-3 text-sm font-semibold text-primary transition hover:bg-gold-container/70"
               >
-                <Icon name="auto_awesome" className="text-gold" /> Frames
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-gold-container px-1.5 py-0.5 text-[9px] font-bold text-gold"><Icon name="workspace_premium" className="!text-[12px]" />Premium</span>
+                <Icon name="auto_awesome" className="text-gold" /> {tr('Frames')}
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-gold-container px-1.5 py-0.5 text-[9px] font-bold text-gold"><Icon name="workspace_premium" className="!text-[12px]" />{tr('Premium')}</span>
               </button>
-              {photo && <button type="button" onClick={() => setPhoto('')} className="btn-ghost !h-9 !px-3 text-sm">Remove</button>}
+              {photo && <button type="button" onClick={() => setPhoto('')} className="btn-ghost !h-9 !px-3 text-sm">{tr('Remove')}</button>}
             </div>
           </div>
-          <label className="block text-sm font-semibold">Name<input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} className="input mt-1.5" /></label>
-          <label className="block text-sm font-semibold">Biography<textarea maxLength={5000} value={biography} onChange={(event) => setBiography(event.target.value)} rows={5} className="input mt-1.5 resize-y" placeholder="Tell the community a little about yourself." /></label>
+          <label className="block text-sm font-semibold">{tr('Name')}<input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} className="input mt-1.5" /></label>
+          <label className="block text-sm font-semibold">{tr('Biography')}<textarea maxLength={5000} value={biography} onChange={(event) => setBiography(event.target.value)} rows={5} className="input mt-1.5 resize-y" placeholder={tr('Tell the community a little about yourself.')} /></label>
           <div>
-            <span className="block text-sm font-semibold">Interests</span>
+            <span className="block text-sm font-semibold">{tr('Interests')}</span>
             <button
               type="button"
               aria-expanded={interestsOpen}
@@ -779,14 +784,14 @@ function ProfileEditor({ user, onClose }: { user: AuthenticatedUser; onClose: ()
             >
               <span className={selectedInterests.length ? 'text-on-surface' : 'text-on-surface-variant'}>
                 {selectedInterests.length
-                  ? `${selectedInterests.length} selected: ${selectedInterests.slice(0, 3).join(', ')}${selectedInterests.length > 3 ? '…' : ''}`
-                  : 'Choose your interests'}
+                  ? `${tr('{p0} selected', { p0: selectedInterests.length })}: ${selectedInterests.slice(0, 3).map((interest) => tr(interest)).join(', ')}${selectedInterests.length > 3 ? '…' : ''}`
+                  : tr('Choose your interests')}
               </span>
               <Icon name={interestsOpen ? 'expand_less' : 'expand_more'} className="shrink-0 text-on-surface-variant" />
             </button>
             {interestsOpen && (
               <div id="profile-interest-options" className="mt-2 max-h-56 overflow-y-auto rounded-xl border border-outline-variant/70 bg-white p-2 shadow-header">
-                <ul aria-label="Choose interests" className="grid gap-1 sm:grid-cols-2">
+                <ul aria-label={tr('Choose interests')} className="grid gap-1 sm:grid-cols-2">
                   {availableInterests.map((interest) => {
                     const selected = selectedInterests.includes(interest);
                     return (
@@ -798,23 +803,23 @@ function ProfileEditor({ user, onClose }: { user: AuthenticatedUser; onClose: ()
                           className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${selected ? 'bg-secondary-fixed text-secondary' : 'text-on-surface hover:bg-surface-container-low'}`}
                         >
                           <span aria-hidden="true">{interestEmojis[interest] ?? defaultInterestEmoji}</span>
-                          <span className="flex-1">{interest}</span>
+                          <span className="flex-1">{tr(interest)}</span>
                           {selected && <Icon name="check" className="!text-sm" />}
                         </button>
                       </li>
                     );
                   })}
                 </ul>
-                <p className="px-2.5 pt-2 text-[11px] text-on-surface-variant">{selectedInterests.length} selected (up to 30)</p>
+                <p className="px-2.5 pt-2 text-[11px] text-on-surface-variant">{tr('{p0} selected (up to 30)', { p0: selectedInterests.length })}</p>
               </div>
             )}
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <SearchableSelect label={user.role === 'prospective' ? 'Dream university' : 'University'} value={university} onChange={setUniversity} options={universities} optional={user.role === 'prospective'} />
-            <SearchableSelect label="Major / subject" value={major} onChange={setMajor} options={availableMajors} optional={user.role === 'prospective'} />
-            <SearchableSelect label="Expected graduation year" value={graduationYear} onChange={setGraduationYear} options={graduationYears} optional />
+            <SearchableSelect label={user.role === 'prospective' ? tr('Dream university') : tr('University')} value={university} onChange={setUniversity} options={universities} optional={user.role === 'prospective'} />
+            <SearchableSelect label={tr('Major / subject')} value={major} onChange={setMajor} options={availableMajors} optional={user.role === 'prospective'} />
+            <SearchableSelect label={tr('Expected graduation year')} value={graduationYear} onChange={setGraduationYear} options={graduationYears} optional />
             <SearchableSelect
-              label="Degree level"
+              label={tr('Degree level')}
               value={{ bachelors: "Bachelor's", masters: "Master's", phd: 'PhD', other: 'Other' }[degreeLevel]}
               onChange={(value) => {
                 const next = ({ "Bachelor's": 'bachelors', "Master's": 'masters', PhD: 'phd', Other: 'other' } as Record<string, typeof degreeLevel>)[value];
@@ -823,65 +828,65 @@ function ProfileEditor({ user, onClose }: { user: AuthenticatedUser; onClose: ()
               options={["Bachelor's", "Master's", 'PhD', 'Other']}
             />
             <SearchableSelect
-              label="Programme length"
+              label={tr('Programme length')}
               value={programmeDurationYears ? `${programmeDurationYears} ${programmeDurationYears === '1' ? 'year' : 'years'}` : ''}
               onChange={(value) => setProgrammeDurationYears(value.split(' ')[0])}
               options={Array.from({ length: 12 }, (_, index) => `${index + 1} ${index === 0 ? 'year' : 'years'}`)}
               optional
             />
-            <SearchableSelect label="Enrollment year" value={enrollmentYear} onChange={setEnrollmentYear} options={Array.from({ length: 42 }, (_, index) => String(new Date().getFullYear() - index + 1))} optional />
+            <SearchableSelect label={tr('Enrollment year')} value={enrollmentYear} onChange={setEnrollmentYear} options={Array.from({ length: 42 }, (_, index) => String(new Date().getFullYear() - index + 1))} optional />
             <div>
               <SearchableSelect
-                label="Year of study (manual override)"
+                label={tr('Year of study (manual override)')}
                 value={yearOfStudyOverride ? `Year ${yearOfStudyOverride}` : ''}
                 onChange={(value) => setYearOfStudyOverride(value.replace('Year ', ''))}
                 options={Array.from({ length: 12 }, (_, index) => `Year ${index + 1}`)}
                 optional
               />
-              <span className="mt-1 block text-xs font-normal text-on-surface-variant">Calculated from your enrollment year using an academic year that starts in September.</span>
+              <span className="mt-1 block text-xs font-normal text-on-surface-variant">{tr('Calculated from your enrollment year using an academic year that starts in September.')}</span>
             </div>
             {user.role === 'faculty' && <>
-              <label className="block text-sm font-semibold">Title<input maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} className="input mt-1.5" placeholder="e.g. Associate Professor" /></label>
-              <label className="block text-sm font-semibold">Department<input maxLength={120} value={department} onChange={(event) => setDepartment(event.target.value)} className="input mt-1.5" /></label>
+              <label className="block text-sm font-semibold">{tr('Title')}<input maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} className="input mt-1.5" placeholder={tr('e.g. Associate Professor')} /></label>
+              <label className="block text-sm font-semibold">{tr('Department')}<input maxLength={120} value={department} onChange={(event) => setDepartment(event.target.value)} className="input mt-1.5" /></label>
             </>}
-            <label className="block text-sm font-semibold">Location<input maxLength={200} value={location} onChange={(event) => setLocation(event.target.value)} className="input mt-1.5" placeholder="City, region" /></label>
-            <label className="block text-sm font-semibold">Email address<input readOnly value={user.email} className="input mt-1.5 bg-surface-container-low text-on-surface-variant" /></label>
+            <label className="block text-sm font-semibold">{tr('Location')}<input maxLength={200} value={location} onChange={(event) => setLocation(event.target.value)} className="input mt-1.5" placeholder={tr('City, region')} /></label>
+            <label className="block text-sm font-semibold">{tr('Email address')}<input readOnly value={user.email} className="input mt-1.5 bg-surface-container-low text-on-surface-variant" /></label>
           </div>
           <fieldset className="rounded-xl border border-outline-variant/70 p-4">
-            <legend className="px-1 text-sm font-semibold">People search privacy</legend>
+            <legend className="px-1 text-sm font-semibold">{tr('People search privacy')}</legend>
             <div className="space-y-3 text-sm">
-              <label className="flex items-start gap-2"><input type="checkbox" checked={discoverable} onChange={(event) => setDiscoverable(event.target.checked)} className="mt-1 accent-secondary" /><span><span className="font-semibold">Show me in Find students search</span><span className="block text-xs text-on-surface-variant">Only public profile details are shared. This is off until you opt in.</span></span></label>
-              <label className="flex items-center gap-2"><input type="checkbox" checked={showUniversityInSearch} onChange={(event) => setShowUniversityInSearch(event.target.checked)} className="accent-secondary" />Show my university in search</label>
-              <label className="flex items-center gap-2"><input type="checkbox" checked={showYearInSearch} onChange={(event) => setShowYearInSearch(event.target.checked)} className="accent-secondary" />Show my study year in search</label>
-              <label className="flex items-center gap-2"><input type="checkbox" checked={openToMessages} onChange={(event) => setOpenToMessages(event.target.checked)} className="accent-secondary" />Open to messages</label>
-              <label className="flex items-center gap-2"><input type="checkbox" checked={openToMentoring} onChange={(event) => setOpenToMentoring(event.target.checked)} className="accent-secondary" />Open to mentoring</label>
+              <label className="flex items-start gap-2"><input type="checkbox" checked={discoverable} onChange={(event) => setDiscoverable(event.target.checked)} className="mt-1 accent-secondary" /><span><span className="font-semibold">{tr('Show me in Find students search')}</span><span className="block text-xs text-on-surface-variant">{tr('Only public profile details are shared. This is off until you opt in.')}</span></span></label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={showUniversityInSearch} onChange={(event) => setShowUniversityInSearch(event.target.checked)} className="accent-secondary" />{tr('Show my university in search')}</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={showYearInSearch} onChange={(event) => setShowYearInSearch(event.target.checked)} className="accent-secondary" />{tr('Show my study year in search')}</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={openToMessages} onChange={(event) => setOpenToMessages(event.target.checked)} className="accent-secondary" />{tr('Open to messages')}</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={openToMentoring} onChange={(event) => setOpenToMentoring(event.target.checked)} className="accent-secondary" />{tr('Open to mentoring')}</label>
             </div>
             <fieldset className="mt-4 border-t border-outline-variant/50 pt-3">
-              <legend className="text-sm font-semibold">Languages spoken</legend>
+              <legend className="text-sm font-semibold">{tr('Languages spoken')}</legend>
               <div className="mt-2 flex flex-wrap gap-2">
                 {['Azerbaijani', 'English', 'Turkish', 'Russian', 'Arabic', 'French', 'German', 'Spanish'].map((language) => (
                   <label key={language} className="flex items-center gap-1.5 rounded-full border border-outline-variant bg-white px-2.5 py-1 text-xs">
                     <input type="checkbox" checked={profileLanguages.includes(language)} onChange={(event) => setProfileLanguages((current) => event.target.checked ? [...current, language] : current.filter((value) => value !== language))} className="accent-secondary" />
-                    {language}
+                    {tr(language)}
                   </label>
                 ))}
               </div>
             </fieldset>
           </fieldset>
           {user.role !== 'prospective' && (
-            <section aria-label="Gold verification" className="space-y-3 border-t border-outline-variant/50 pt-4">
-              <h3 className="font-headline text-lg font-semibold text-primary">Gold verification</h3>
+            <section aria-label={tr('Gold verification')} className="space-y-3 border-t border-outline-variant/50 pt-4">
+              <h3 className="font-headline text-lg font-semibold text-primary">{tr('Gold verification')}</h3>
               {user.verificationStatus === 'verified' ? (
-                <VerificationBadge verification="gold" label="Gold Verified" />
+                <VerificationBadge verification="gold" label={tr('Gold Verified')} />
               ) : user.verificationStatus === 'pending' ? (
                 <div role="status" className="rounded-xl bg-surface-container-low px-3.5 py-3 text-sm font-medium text-on-surface">
-                  {requestSubmitted ? 'Your request was submitted successfully. Verification request pending.' : 'Verification request pending'}
+                  {requestSubmitted ? tr('Your request was submitted successfully. Verification request pending.') : tr('Verification request pending')}
                 </div>
               ) : (
                 <>
                   {user.verificationStatus === 'rejected' && (
                     <p role="status" className="rounded-xl bg-error-container px-3.5 py-3 text-sm font-medium text-on-error-container">
-                      Your Gold verification request was rejected. You may submit a new request.
+                      {tr('Your Gold verification request was rejected. You may submit a new request.')}
                     </p>
                   )}
                   <GoldVerificationSection
@@ -907,7 +912,7 @@ function ProfileEditor({ user, onClose }: { user: AuthenticatedUser; onClose: ()
                         onClick={() => void submitGoldVerification()}
                         className="btn-primary disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        {requestSaving ? 'Submitting…' : 'Request Gold Verification'}
+                        {requestSaving ? tr('Submitting…') : tr('Request Gold Verification')}
                       </button>
                     </div>
                   )}
@@ -918,18 +923,18 @@ function ProfileEditor({ user, onClose }: { user: AuthenticatedUser; onClose: ()
           <div className="flex justify-end">
             <button type="button" onClick={() => navigate('/change-role')} className="btn-outline border-secondary text-secondary hover:bg-secondary-fixed">
                   <Icon name="manage_accounts" />
-                  Change my role
+                  {tr('Change my role')}
             </button>
           </div>
           <section className="border-t border-outline-variant/50 pt-5">
-            <h3 className="font-headline text-lg font-semibold text-primary">Social Networks</h3>
-            <p className="mt-1 text-sm text-on-surface-variant">Add links where people can connect with you.</p>
+            <h3 className="font-headline text-lg font-semibold text-primary">{tr('Social Networks')}</h3>
+            <p className="mt-1 text-sm text-on-surface-variant">{tr('Add links where people can connect with you.')}</p>
             <SocialNetworksEditor values={profileSocialNetworks} onChange={setProfileSocialNetworks} />
           </section>
           {error && <p role="alert" className="text-sm font-medium text-error">{error}</p>}
           <div className="flex justify-end gap-2 border-t border-outline-variant/50 pt-4">
-            <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>
-            <button type="submit" disabled={saving} className="btn-primary">{saving ? 'Saving…' : 'Save changes'} <Icon name="check" /></button>
+            <button type="button" onClick={onClose} className="btn-ghost">{tr('Cancel')}</button>
+            <button type="submit" disabled={saving} className="btn-primary">{saving ? tr('Saving…') : tr('Save changes')} <Icon name="check" /></button>
           </div>
         </form>
       </section>
@@ -946,13 +951,47 @@ function ProfileEditor({ user, onClose }: { user: AuthenticatedUser; onClose: ()
 }
 
 export default function OwnProfilePage() {
+  const t = useT();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const user = useApp((state) => state.user);
   const authChecked = useApp((state) => state.authChecked);
-  const posts = useApp((state) => state.posts);
+  const feedPosts = useApp((state) => state.posts);
   const showToast = useApp((state) => state.showToast);
   const setAuthenticatedUser = useApp((state) => state.setAuthenticatedUser);
+  const [ownPosts, setOwnPosts] = useState<Post[]>([]);
+  const [recommendations, setRecommendations] = useState<{ person: Person; sharedInterests: string[] }[]>([]);
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    fetchFeed({ authorId: user.id }).then((page) => { if (active) setOwnPosts(page.items); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [user?.id, feedPosts.length]);
+  useEffect(() => {
+    if (!user?.interests.length) {
+      setRecommendations([]);
+      return;
+    }
+    const controller = new AbortController();
+    searchPeople({
+      roles: [], universities: [], majors: [], years: [], levels: [], interests: user.interests.slice(0, 30),
+      query: '', sort: 'best-match', location: '', graduationYears: [], intakeYears: [], languages: [],
+      openToMessages: false, openToMentoring: false, verifiedOnly: false,
+    }, user.id, controller.signal)
+      .then((result) => setRecommendations(result.items.slice(0, 3).map((item) => ({
+        person: {
+          id: item.id,
+          name: item.name,
+          subtitle: [item.major, item.universityShortName].filter(Boolean).join(' · ') || tr('Academix community member'),
+          verification: item.verified ? 'edu' : item.role === 'prospective' ? 'prospective' : 'unverified',
+          ...(item.avatar ? { avatar: item.avatar } : {}),
+          ...(item.profileFrame ? { profileFrame: item.profileFrame } : {}),
+        },
+        sharedInterests: item.sharedInterests,
+      }))))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [user?.id, user?.interests]);
   const subscriptionDetails = useSubscriptionStore((state) => state.details);
   const subscriptionUserId = useSubscriptionStore((state) => state.userId);
   const canCustomize = user?.plan !== 'free' && ['active', 'trialing', 'past_due'].includes(user?.planStatus ?? '');
@@ -1068,14 +1107,14 @@ export default function OwnProfilePage() {
         bannerImageZoom: bannerImage ? imageZoom : null,
       });
       if (!result.ok || !result.user) {
-        setBackgroundError(result.error ?? 'Unable to save your banner background. Please try again.');
+        setBackgroundError(result.error ?? tr('Unable to save your banner background. Please try again.'));
         return;
       }
       setAuthenticatedUser(result.user);
       setBackgroundPickerOpen(false);
-      showToast('Background updated', 'check');
+      showToast(tr('Background updated'), 'check');
     } catch {
-      setBackgroundError('Unable to reach the profile service. Please try again.');
+      setBackgroundError(tr('Unable to reach the profile service. Please try again.'));
     } finally {
       setBackgroundSaving(false);
     }
@@ -1091,18 +1130,18 @@ export default function OwnProfilePage() {
 
   const chooseBannerImage = async (file: File) => {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setBackgroundError('Unsupported format. Please upload a JPG, PNG or WebP image.');
+      setBackgroundError(tr('Unsupported format. Please upload a JPG, PNG or WebP image.'));
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setBackgroundError('File is too large. Maximum size is 5 MB.');
+      setBackgroundError(tr('File is too large. Maximum size is 5 MB.'));
       return;
     }
     try {
       const imageData = await readImage(file);
       const { width, height } = await getImageDimensions(imageData);
       if (width < 1200 || height < 400) {
-        setBackgroundError(`Image is too small. Minimum size is 1200 x 400 px. Your image is ${width} x ${height} px.`);
+        setBackgroundError(tr('Image is too small. Minimum size is 1200 x 400 px. Your image is {p0} x {p1} px.', { p0: width, p1: height }));
         return;
       }
       setBannerImage(imageData);
@@ -1110,7 +1149,7 @@ export default function OwnProfilePage() {
       setImageZoom(1);
       setBackgroundError('');
     } catch {
-      setBackgroundError('Unable to read the selected banner image. Please try another one.');
+      setBackgroundError(tr('Unable to read the selected banner image. Please try another one.'));
     }
   };
 
@@ -1121,24 +1160,12 @@ export default function OwnProfilePage() {
     setBackgroundError('');
   };
 
-  const authoredPosts = useMemo(
-    () => user ? posts.filter((post) => post.author.id === user.id) : [],
-    [posts, user],
-  );
+  const authoredPosts = ownPosts;
 
-  if (!authChecked) return <div role="status" className="card mx-auto max-w-3xl p-8 text-center text-on-surface-variant">Loading your profile…</div>;
+  if (!authChecked) return <div role="status" className="card mx-auto max-w-3xl p-8 text-center text-on-surface-variant">{t('ownProfile.loadingYourProfile', 'Loading your profile…')}</div>;
   if (!user) return <Navigate to="/auth?mode=create" replace />;
   const userDisplayName = displayName(user.name, user.email);
 
-  const recommendations = Object.values(people)
-    .filter((candidate) => candidate.id !== 'anon' && candidate.id !== 'anon-ivy')
-    .map((person) => ({
-      person,
-      sharedInterests: person.interests?.filter((interest) => user.interests.includes(interest)) ?? [],
-    }))
-    .filter(({ sharedInterests }) => sharedInterests.length > 0)
-    .sort((a, b) => b.sharedInterests.length - a.sharedInterests.length)
-    .slice(0, 3);
   const verification = user.verificationStatus === 'verified' ? 'gold' : user.role === 'prospective' ? 'prospective' : 'unverified';
 
   return (
@@ -1174,8 +1201,8 @@ export default function OwnProfilePage() {
               <div className="absolute bottom-0 left-0 h-12 w-full bg-gradient-to-t from-primary/20 to-transparent" />
               <button
                 type="button"
-                title={canCustomize ? 'Change background' : 'Upgrade to customize your profile'}
-                aria-label={canCustomize ? 'Change background' : 'Upgrade to customize your profile'}
+                title={canCustomize ? tr('Change background') : tr('Upgrade to customize your profile')}
+                aria-label={canCustomize ? tr('Change background') : tr('Upgrade to customize your profile')}
                 aria-expanded={backgroundPickerOpen}
                 onClick={() => {
                   if (!canCustomize) {
@@ -1259,49 +1286,49 @@ export default function OwnProfilePage() {
               <div className="-mt-12 flex flex-wrap items-end justify-between gap-4 sm:-mt-14">
                 <Avatar src={user.photo || undefined} name={userDisplayName} size={112} rounded="rounded-2xl ring-4 ring-white shadow-float" profileFrame={canUseProfileFrames(user) ? user.profileFrame : undefined} />
                 <div className="flex w-full gap-2 sm:w-auto">
-                  <button type="button" onClick={() => setEditing(true)} className="btn-primary flex-1 sm:flex-none"><Icon name="edit" /> Edit profile</button>
+                  <button type="button" onClick={() => setEditing(true)} className="btn-primary flex-1 sm:flex-none"><Icon name="edit" /> {t('ownProfile.editProfile', 'Edit profile')}</button>
                 </div>
               </div>
               <div className="mt-3">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <h1 className="font-headline text-2xl font-semibold text-primary sm:text-3xl">{userDisplayName}</h1>
-                    <Tag tone="blue">Your profile</Tag>
+                    <Tag tone="blue">{t('ownProfile.yourProfile', 'Your profile')}</Tag>
                     {subscriptionUserId === user.id && <SubscriptionPlanBadge planId={subscriptionDetails?.planId ?? ''} />}
                   </div>
                   <SubscriptionButton user={user} />
                 </div>
                 <p className="mt-1 text-sm text-on-surface-variant sm:text-base">
-                  {educationFor(user) || 'Academix community member'}
+                  {educationFor(user) || tr('Academix community member')}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-on-surface-variant">
                   <span className="inline-flex items-center gap-1.5"><Icon name="mail" className="!text-[17px]" />{user.email}</span>
                   <span className="hidden text-outline-variant sm:inline">•</span>
-                  <span className="inline-flex items-center gap-1.5"><Icon name="location_on" className="!text-[17px]" />{user.location || 'Academic network'}</span>
+                  <span className="inline-flex items-center gap-1.5"><Icon name="location_on" className="!text-[17px]" />{user.location || tr('Academic network')}</span>
                   <span className="hidden text-outline-variant sm:inline">•</span>
-                  <span>{user.role === 'mentor' ? 'Mentor' : user.role === 'faculty' ? 'Faculty' : user.role === 'prospective' ? 'Prospective student' : 'Student / scholar'}</span>
+                  <span>{user.role === 'mentor' ? tr('Mentor') : user.role === 'faculty' ? tr('Faculty') : user.role === 'prospective' ? tr('Prospective student') : tr('Student / scholar')}</span>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <VerificationBadge verification={verification} />
-                  {user.verificationStatus === 'pending' && <Tag tone="neutral">Verification request pending</Tag>}
+                  {user.verificationStatus === 'pending' && <Tag tone="neutral">{t('ownProfile.verificationRequestPending', 'Verification request pending')}</Tag>}
                 </div>
               </div>
               <div className="mt-5 flex items-center gap-2 border-t border-outline-variant/50 pt-4 text-sm text-on-surface-variant">
                 <Icon name="dynamic_feed" className="text-secondary" />
-                <span><strong className="text-primary">{authoredPosts.length}</strong> {authoredPosts.length === 1 ? 'public post' : 'public posts'}</span>
+                <span><strong className="text-primary">{authoredPosts.length}</strong> {authoredPosts.length === 1 ? tr('public post') : tr('public posts')}</span>
               </div>
             </div>
           </section>
 
           <section className="card p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-headline text-xl font-semibold text-primary">About</h2>
+              <h2 className="font-headline text-xl font-semibold text-primary">{t('ownProfile.about', 'About')}</h2>
               <SocialNetworksProfileControl values={user.socialNetworks} />
             </div>
             {user.biography ? <RichText text={user.biography} className="mt-3 whitespace-pre-line text-sm leading-relaxed text-on-surface-variant" /> : (
               <div className="mt-3 rounded-xl bg-surface-container-low p-4 text-sm text-on-surface-variant">
-                Add a biography to introduce yourself to the academic community.
-                <button type="button" onClick={() => setEditing(true)} className="ml-1 font-semibold text-secondary hover:underline">Complete your profile</button>
+                {tr('Add a biography to introduce yourself to the academic community.')}
+                <button type="button" onClick={() => setEditing(true)} className="ml-1 font-semibold text-secondary hover:underline">{t('ownProfile.completeYourProfile', 'Complete your profile')}</button>
               </div>
             )}
           </section>
@@ -1309,8 +1336,8 @@ export default function OwnProfilePage() {
           <section className="card overflow-hidden">
             <div className="flex items-center justify-between px-5 pt-5 sm:px-6">
               <div>
-                <h2 className="font-headline text-xl font-semibold text-primary">Activity</h2>
-                <p className="mt-1 text-sm text-on-surface-variant">Posts shared with the Academix community</p>
+                <h2 className="font-headline text-xl font-semibold text-primary">{t('ownProfile.activity', 'Activity')}</h2>
+                <p className="mt-1 text-sm text-on-surface-variant">{t('ownProfile.postsSharedWithTheAcademix', 'Posts shared with the Academix community')}</p>
               </div>
               <Tag tone="blue">{authoredPosts.length} {authoredPosts.length === 1 ? 'post' : 'posts'}</Tag>
             </div>
@@ -1318,8 +1345,8 @@ export default function OwnProfilePage() {
               {authoredPosts.length ? authoredPosts.map((post) => <PostCard key={post.id} post={post} interactive={false} />) : (
                 <div className="rounded-xl bg-surface-container-low p-6 text-center">
                   <Icon name="edit_note" className="text-secondary" />
-                  <p className="mt-2 text-sm text-on-surface-variant">No public posts yet.</p>
-                  <Link to="/compose" className="mt-2 inline-flex text-sm font-semibold text-secondary hover:underline">Share your first post</Link>
+                  <p className="mt-2 text-sm text-on-surface-variant">{t('ownProfile.noPublicPostsYet', 'No public posts yet.')}</p>
+                  <Link to="/compose" className="mt-2 inline-flex text-sm font-semibold text-secondary hover:underline">{t('ownProfile.shareYourFirstPost', 'Share your first post')}</Link>
                 </div>
               )}
             </div>
@@ -1328,21 +1355,21 @@ export default function OwnProfilePage() {
 
         <aside className="space-y-5">
           <section className="card p-5 sm:p-6">
-            <h2 className="font-headline text-lg font-semibold text-primary">People you may be interested in</h2>
-            <p className="mt-1 text-sm text-on-surface-variant">Suggested based on shared academic interests</p>
+            <h2 className="font-headline text-lg font-semibold text-primary">{t('ownProfile.peopleYouMayBeInterested', 'People you may be interested in')}</h2>
+            <p className="mt-1 text-sm text-on-surface-variant">{t('ownProfile.suggestedBasedOnSharedAcademic', 'Suggested based on shared academic interests')}</p>
             <div className="mt-4 divide-y divide-outline-variant/50">
               {recommendations.length ? recommendations.map(({ person, sharedInterests }) => {
                 const requested = requestedProfiles.includes(person.id);
                 return (
                   <div key={person.id} className="py-4 first:pt-0 last:pb-0">
                     <div className="flex items-start gap-3">
-                      <Link to={`/people/${person.id}`} aria-label={`View ${person.name}'s profile`}>
+                      <Link to={`/people/${person.id}`} aria-label={tr("View {p0}'s profile", { p0: person.name })}>
                         <Avatar src={person.avatar} name={person.name} size={44} rounded="rounded-full" profileFrame={person.profileFrame} />
                       </Link>
                       <div className="min-w-0 flex-1">
                         <Link to={`/people/${person.id}`} className="font-semibold text-primary hover:text-secondary hover:underline">{person.name}</Link>
-                        <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-on-surface-variant">{person.subtitle}</p>
-                        <p className="mt-1 text-xs font-medium text-secondary">Shares {sharedInterests.join(', ')}</p>
+                        <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-on-surface-variant">{trParts(person.subtitle)}</p>
+                        <p className="mt-1 text-xs font-medium text-secondary">{tr('Shares {p0}', { p0: sharedInterests.join(', ') })}</p>
                       </div>
                     </div>
                     <button
@@ -1350,41 +1377,46 @@ export default function OwnProfilePage() {
                       disabled={requested}
                       onClick={() => {
                         setRequestedProfiles((current) => [...current, person.id]);
-                        showToast(`Connection request sent to ${person.name}`, 'person_add');
+                        sendConnectionRequest(person.id, '')
+                          .then(() => showToast(tr('Connection request sent to {p0}', { p0: person.name }), 'person_add'))
+                          .catch((reason) => {
+                            setRequestedProfiles((current) => current.filter((id) => id !== person.id));
+                            showToast(errorMessage(reason, tr('Unable to send the connection request.')), 'error');
+                          });
                       }}
                       className="mt-3 inline-flex items-center gap-1 rounded-full border border-secondary px-3 py-1 text-xs font-semibold text-secondary transition hover:bg-secondary-fixed disabled:cursor-default disabled:opacity-70"
                     >
                       <Icon name={requested ? 'check' : 'person_add'} className="!text-[15px]" />
-                      {requested ? 'Request sent' : 'Connect'}
+                      {requested ? tr('Request sent') : tr('Connect')}
                     </button>
                   </div>
                 );
-              }) : <p className="py-4 text-sm text-on-surface-variant">Add interests to see people with shared academic interests.</p>}
+              }) : <p className="py-4 text-sm text-on-surface-variant">{t('ownProfile.addInterestsToSeePeople', 'Add interests to see people with shared academic interests.')}</p>}
             </div>
           </section>
           <section className="card p-5 sm:p-6">
-            <h2 className="font-headline text-lg font-semibold text-primary">Interests</h2>
-            <p className="mt-1 text-sm text-on-surface-variant">Topics you are exploring</p>
+            <h2 className="font-headline text-lg font-semibold text-primary">{t('ownProfile.interests', 'Interests')}</h2>
+            <p className="mt-1 text-sm text-on-surface-variant">{t('ownProfile.topicsYouAreExploring', 'Topics you are exploring')}</p>
             {user.interests.length ? (
-              <div className="mt-4 flex flex-wrap gap-2">{user.interests.map((interest) => <Tag key={interest} tone="blue">{interest}</Tag>)}</div>
+              <div className="mt-4 flex flex-wrap gap-2">{user.interests.map((interest) => <Tag key={interest} tone="blue">{tr(interest)}</Tag>)}</div>
             ) : (
-              <p className="mt-4 rounded-xl bg-surface-container-low p-3 text-sm text-on-surface-variant">No interests added yet. <button type="button" onClick={() => setEditing(true)} className="font-semibold text-secondary hover:underline">Add interests</button></p>
+              <p className="mt-4 rounded-xl bg-surface-container-low p-3 text-sm text-on-surface-variant">{t('ownProfile.noInterestsAddedYet', 'No interests added yet.')} <button type="button" onClick={() => setEditing(true)} className="font-semibold text-secondary hover:underline">{t('ownProfile.addInterests', 'Add interests')}</button></p>
             )}
           </section>
           <section className="card p-5 sm:p-6">
-            <h2 className="font-headline text-lg font-semibold text-primary">Profile details</h2>
+            <h2 className="font-headline text-lg font-semibold text-primary">{t('ownProfile.profileDetails', 'Profile details')}</h2>
             <dl className="mt-4 space-y-4">
               <div className="flex gap-3">
                 <Icon name="school" className="text-secondary" />
-                <div><dt className="text-xs text-on-surface-variant">Education</dt><dd className="mt-0.5 text-sm font-medium text-primary">{educationFor(user) || 'Not specified'}</dd></div>
+                <div><dt className="text-xs text-on-surface-variant">{t('ownProfile.education', 'Education')}</dt><dd className="mt-0.5 text-sm font-medium text-primary">{educationFor(user) || tr('Not specified')}</dd></div>
               </div>
               <div className="flex gap-3">
                 <Icon name="verified_user" className="text-secondary" />
-                <div><dt className="text-xs text-on-surface-variant">Account status</dt><dd className="mt-0.5 text-sm font-medium text-primary">{user.verificationStatus === 'pending' ? 'Verification request pending' : user.verificationStatus === 'verified' ? 'Gold Verified' : user.verificationStatus === 'rejected' ? 'Gold verification request rejected' : 'Unverified account'}</dd></div>
+                <div><dt className="text-xs text-on-surface-variant">{t('ownProfile.accountStatus', 'Account status')}</dt><dd className="mt-0.5 text-sm font-medium text-primary">{user.verificationStatus === 'pending' ? tr('Verification request pending') : user.verificationStatus === 'verified' ? tr('Gold Verified') : user.verificationStatus === 'rejected' ? tr('Gold verification request rejected') : tr('Unverified account')}</dd></div>
               </div>
             </dl>
           </section>
-          <p className="px-2 text-xs leading-relaxed text-on-surface-variant">Academix profiles help students and educators find people with shared academic interests.</p>
+          <p className="px-2 text-xs leading-relaxed text-on-surface-variant">{t('ownProfile.academixProfilesHelpStudentsAnd', 'Academix profiles help students and educators find people with shared academic interests.')}</p>
         </aside>
       </div>
       {editing && <ProfileEditor user={user} onClose={closeEditor} />}

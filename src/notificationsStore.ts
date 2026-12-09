@@ -7,13 +7,11 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   saveNotificationPreferences,
-  seedUnreadConversationNotifications,
   notificationFilterOptions,
   type NotificationFilter,
   type NotificationItem,
   type NotificationPreferences,
 } from './notificationsService';
-import { conversations } from './data/mock';
 
 interface NotificationsState {
   userId: string | null;
@@ -77,7 +75,6 @@ export const useNotifications = create<NotificationsState>((set, get) => ({
       error: null,
     });
     try {
-      if (changingUser) await seedUnreadConversationNotifications(user, conversations);
       const page = await listNotifications(user, { limit: 20, ...notificationFilterOptions(filter) });
       set({
         items: page.items,

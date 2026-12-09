@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -19,43 +20,43 @@ interface ButtonConfig {
 
 const profileButtonConfig: Record<ButtonState, ButtonConfig> = {
   free: {
-    label: 'Get Pro / Premium subscription',
-    mobileLabel: 'Upgrade plan',
+    get label() { return tr('Get Pro / Premium subscription'); },
+    get mobileLabel() { return tr('Upgrade plan'); },
     icon: 'auto_awesome',
     to: '/subscription?source=profile',
     style: 'gold',
   },
   starter: {
-    label: 'Get Pro / Premium subscription',
-    mobileLabel: 'Upgrade plan',
+    get label() { return tr('Get Pro / Premium subscription'); },
+    get mobileLabel() { return tr('Upgrade plan'); },
     icon: 'auto_awesome',
     to: '/subscription?source=profile',
     style: 'gold',
   },
   plus: {
-    label: 'Get premium subscription',
-    mobileLabel: 'Go premium',
+    get label() { return tr('Get premium subscription'); },
+    get mobileLabel() { return tr('Go premium'); },
     icon: 'workspace_premium',
     to: '/subscription?source=profile',
     style: 'gold',
   },
   pro: {
-    label: 'Manage subscription',
-    mobileLabel: 'Manage plan',
+    get label() { return tr('Manage subscription'); },
+    get mobileLabel() { return tr('Manage plan'); },
     icon: 'workspace_premium',
     to: '/subscription#billing',
     style: 'gold',
   },
   past_due: {
-    label: 'Fix payment',
-    mobileLabel: 'Fix payment',
+    get label() { return tr('Fix payment'); },
+    get mobileLabel() { return tr('Fix payment'); },
     icon: 'warning',
     to: '/subscription#billing',
     style: 'warning',
   },
   resume: {
-    label: 'Resume subscription',
-    mobileLabel: 'Resume plan',
+    get label() { return tr('Resume subscription'); },
+    get mobileLabel() { return tr('Resume plan'); },
     icon: 'workspace_premium',
     to: '/subscription#billing',
     style: 'gold',
@@ -73,12 +74,12 @@ function getButtonState(planId: string, status: string, cancelAtPeriodEnd: boole
 export function SubscriptionPlanBadge({ planId }: { planId: string }) {
   if (planId === 'pro') {
     return <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#F5C84B] to-[#D9A21B] px-2 py-1 text-[11px] font-bold text-[#3A2A00]">
-      <Icon name="workspace_premium" className="!text-[13px]" /> Premium
+      <Icon name="workspace_premium" className="!text-[13px]" /> {tr('Premium')}
     </span>;
   }
   if (planId === 'starter' || planId === 'plus') {
     return <span className="inline-flex items-center rounded-full bg-surface-container-low px-2 py-1 text-[11px] font-semibold text-on-surface-variant">
-      {planId === 'starter' ? 'Starter' : 'Pro'}
+      {planId === 'starter' ? tr('Starter') : tr('Pro')}
     </span>;
   }
   return null;
@@ -96,21 +97,21 @@ export default function SubscriptionButton({ user }: { user: AuthenticatedUser }
   }, [details, error, loadForUser, loading, user.id, userId]);
 
   if (loading || userId !== user.id) {
-    return <div className="h-10 w-full animate-pulse rounded-lg bg-surface-container-high lg:w-56" role="status" aria-label="Loading subscription" />;
+    return <div className="h-10 w-full animate-pulse rounded-lg bg-surface-container-high lg:w-56" role="status" aria-label={tr('Loading subscription')} />;
   }
 
   const currentPlan = details?.planId ?? 'free';
   const state = details ? getButtonState(details.planId, details.status, details.cancelAtPeriodEnd, details.currentPeriodEnd) : 'free';
   const config = details ? profileButtonConfig[state] : {
-    label: 'Subscription',
-    mobileLabel: 'Subscription',
+    get label() { return tr('Subscription'); },
+    get mobileLabel() { return tr('Subscription'); },
     icon: 'payments',
     to: '/subscription#billing',
     style: 'gold' as const,
   };
-  const planLabel = subscriptionConfig.plans.find((plan) => plan.id === currentPlan)?.name ?? 'Free';
+  const planLabel = subscriptionConfig.plans.find((plan) => plan.id === currentPlan)?.name ?? tr('Free');
   const analyticsEvent: SubscriptionAnalyticsEvent = 'profile_subscription_button_clicked';
-  const ariaLabel = `${config.label}, current plan: ${planLabel}`;
+  const ariaLabel = tr('{p0}, current plan: {p1}', { p0: config.label, p1: planLabel });
 
   return <Link
       to={config.to}

@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useT, tr } from '../i18n';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
 
 import PostCard from '../components/PostCard';
 import { UpcomingEventsPanel } from '../components/Events';
 import { Avatar, Icon, cx } from '../components/ui';
-import { channels, colleges } from '../data/mock';
+import { useCatalog, useColleges } from '../catalogStore';
 import { majors as majorOptions, universities } from '../data/educationOptions';
 import { canUseProfileFrames } from '../data/profileFrames';
-import { mentorProfilesById } from '../data/mentors';
 import type { Post, PostType, Verification } from '../data/types';
 import { displayName } from '../data/userIdentity';
 import { useApp } from '../store';
@@ -19,28 +19,30 @@ function normalized(value: string) {
 
 type FeedAuthorFilter = 'prospective' | 'student-alumni' | 'faculty-representative' | 'mentors';
 const postTypeFilters: { id: PostType; label: string }[] = [
-  { id: 'normal', label: 'Normal posts' },
-  { id: 'question', label: 'Questions' },
-  { id: 'answer', label: 'Answers' },
+  { id: 'normal', get label() { return tr('Normal posts'); } },
+  { id: 'question', get label() { return tr('Questions'); } },
+  { id: 'answer', get label() { return tr('Answers'); } },
 ];
 
 const authorFilters: { id: FeedAuthorFilter; label: string }[] = [
-  { id: 'prospective', label: 'Prospective students' },
-  { id: 'student-alumni', label: 'Students / Alumni' },
-  { id: 'faculty-representative', label: 'Faculty representatives' },
-  { id: 'mentors', label: 'Mentors' },
+  { id: 'prospective', get label() { return tr('Prospective students'); } },
+  { id: 'student-alumni', get label() { return tr('Students / Alumni'); } },
+  { id: 'faculty-representative', get label() { return tr('Faculty representatives'); } },
+  { id: 'mentors', get label() { return tr('Mentors'); } },
 ];
-const feedMajorOptions = [...new Set([
-  ...majorOptions,
-  ...colleges.flatMap((college) => [
-    ...college.majorCategories.filter((category) => category !== 'All Disciplines'),
-    ...college.majors.map((major) => major.name),
-  ]),
-])].sort((first, second) => first.localeCompare(second));
+function feedMajorOptionsFor(colleges: ReturnType<typeof useColleges>) {
+  return [...new Set([
+    ...majorOptions,
+    ...colleges.flatMap((college) => [
+      ...college.majorCategories.filter((category) => category !== 'All Disciplines'),
+      ...college.majors.map((major) => major.name),
+    ]),
+  ])].sort((first, second) => first.localeCompare(second));
+}
 const verificationFilters: { id: Verification; label: string }[] = [
-  { id: 'gold', label: 'Gold verified' },
-  { id: 'edu', label: 'Institution verified' },
-  { id: 'unverified', label: 'Unverified accounts' },
+  { id: 'gold', get label() { return tr('Gold verified'); } },
+  { id: 'edu', get label() { return tr('Institution verified'); } },
+  { id: 'unverified', get label() { return tr('Unverified accounts'); } },
 ];
 const currentYear = new Date().getFullYear();
 const graduationYearOptions = Array.from({ length: 12 }, (_, index) => String(currentYear - 5 + index));
@@ -53,7 +55,7 @@ function authorFiltersFromSearch(searchParams: URLSearchParams): FeedAuthorFilte
 }
 
 function postMatchesAuthorFilter(post: Post, filter: FeedAuthorFilter) {
-  const isMentor = Boolean(mentorProfilesById[post.author.id]);
+  const isMentor = Boolean(post.authorIsMentor);
   if (filter === 'mentors') return isMentor;
   if (filter === 'student-alumni') return post.authorType === 'Student Scholar';
   if (filter === 'faculty-representative') return post.authorType === 'Faculty Representative';
@@ -82,14 +84,14 @@ function ProfileSummary() {
 
   if (!user) return (
     <div className="card p-4">
-      <p className="font-semibold text-primary">Your Academix profile</p>
-      <p className="mt-1 text-xs text-on-surface-variant">Sign in to view and complete your profile.</p>
-      <Link to="/auth" className="mt-3 inline-flex text-sm font-semibold text-secondary hover:underline">Sign up / Log in</Link>
+      <p className="font-semibold text-primary">{tr('Your Academix profile')}</p>
+      <p className="mt-1 text-xs text-on-surface-variant">{tr('Sign in to view and complete your profile.')}</p>
+      <Link to="/auth" className="mt-3 inline-flex text-sm font-semibold text-secondary hover:underline">{tr('Sign up / Log in')}</Link>
     </div>
   );
   const subtitle = user.university && user.major
-    ? `${user.major} • ${user.university}${user.graduationYear ? ` • Class of ${user.graduationYear}` : ''}`
-    : 'Academix community member';
+    ? `${tr(user.major)} • ${tr(user.university)}${user.graduationYear ? ` • ${tr('Class of {p0}', { p0: user.graduationYear })}` : ''}`
+    : tr('Academix community member');
 
   return (
     <div className="card overflow-hidden p-0">
@@ -97,7 +99,7 @@ function ProfileSummary() {
       <div className="px-4 pb-4">
         <Link
           to="/profile"
-          aria-label="View your profile"
+          aria-label={tr('View your profile')}
           className="-mt-8 flex w-fit rounded-full ring-4 ring-white transition hover:opacity-90"
         >
           <Avatar src={user.photo || undefined} name={displayName(user.name, user.email)} size={64} rounded="rounded-full" profileFrame={canUseProfileFrames(user) ? user.profileFrame : undefined} />
@@ -108,7 +110,7 @@ function ProfileSummary() {
         <p className="mt-0.5 text-xs leading-relaxed text-on-surface-variant">{subtitle}</p>
         <div className="mt-3 border-t border-outline-variant/50 pt-3">
           <Link to="/profile" className="text-sm font-semibold text-secondary hover:underline">
-            View your profile
+            {tr('View your profile')}
           </Link>
         </div>
       </div>
@@ -117,7 +119,11 @@ function ProfileSummary() {
 }
 
 export default function FeedPage() {
+  const t = useT();
   const posts = useApp((s) => s.posts);
+  const colleges = useColleges();
+  const channels = useCatalog((s) => s.channels);
+  const feedMajorOptions = useMemo(() => feedMajorOptionsFor(colleges), [colleges]);
   const [channel, setChannel] = useState('all');
   const [selectedAuthorFilters, setSelectedAuthorFilters] = useState<FeedAuthorFilter[]>([]);
   const [selectedVerifications, setSelectedVerifications] = useState<Verification[]>([]);
@@ -242,13 +248,13 @@ export default function FeedPage() {
         <div className="sticky top-24 space-y-4">
           <ProfileSummary />
           <div className="rounded-xl bg-surface-container-low p-4">
-            <p className="text-sm font-bold uppercase tracking-wide text-primary">Credential Protocol</p>
+            <p className="text-sm font-bold uppercase tracking-wide text-primary">{t('feed.credentialProtocol', 'Credential Protocol')}</p>
             <ul className="mt-3 space-y-2 text-xs text-on-surface-variant">
               {protocol.map(([dot, title, desc]) => (
                 <li key={title} className="flex gap-2">
                   <span className={cx('mt-1 h-2 w-2 shrink-0 rounded-full', dot)} />
                   <span>
-                    <b className="text-on-surface">{title}:</b> {desc}
+                    <b className="text-on-surface">{tr(title)}:</b> {tr(desc)}
                   </span>
                 </li>
               ))}
@@ -272,18 +278,18 @@ export default function FeedPage() {
                   : 'border-outline-variant bg-white text-on-surface-variant hover:bg-surface-container-low',
               )}
             >
-              Posts from{activeFilterCount > 0 && ` (${activeFilterCount})`}
+              {tr('Posts from')}{activeFilterCount > 0 && ` (${activeFilterCount})`}
               <Icon name="expand_more" className="!text-[18px]" />
             </button>
             {(selectedAuthorFilters.length > 0 || selectedVerifications.length > 0 || selectedGraduationYears.length > 0 || selectedPostTypes.length > 0 || partnershipsOnly) && (
-              <div className="flex max-w-full flex-wrap justify-end gap-1.5" aria-label="Selected post filters">
+              <div className="flex max-w-full flex-wrap justify-end gap-1.5" aria-label={tr('Selected post filters')}>
                 {selectedAuthorFilters.map((filter) => (
                   <span key={filter} className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary-fixed px-2.5 py-1 text-xs font-semibold text-on-secondary-fixed">
                     <span className="truncate">{authorFilters.find((option) => option.id === filter)?.label ?? filter}</span>
                     <button
                       type="button"
                       onClick={() => updateAuthorFilters((current) => current.filter((item) => item !== filter))}
-                      aria-label={`Remove ${filter} filter`}
+                      aria-label={tr('Remove {p0} filter', { p0: authorFilters.find((option) => option.id === filter)?.label ?? filter })}
                       className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary"
                     >
                       <Icon name="close" className="!text-[13px]" />
@@ -295,7 +301,7 @@ export default function FeedPage() {
                   return (
                     <span key={verification} className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary-fixed px-2.5 py-1 text-xs font-semibold text-on-secondary-fixed">
                       <span className="truncate">{option?.label ?? verification}</span>
-                      <button type="button" onClick={() => setSelectedVerifications((current) => current.filter((item) => item !== verification))} aria-label={`Remove ${option?.label ?? verification} filter`} className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full hover:bg-white/70">
+                      <button type="button" onClick={() => setSelectedVerifications((current) => current.filter((item) => item !== verification))} aria-label={tr('Remove {p0} filter', { p0: option?.label ?? verification })} className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full hover:bg-white/70">
                         <Icon name="close" className="!text-[13px]" />
                       </button>
                     </span>
@@ -303,8 +309,8 @@ export default function FeedPage() {
                 })}
                 {selectedGraduationYears.map((year) => (
                   <span key={year} className="inline-flex items-center gap-1 rounded-full bg-secondary-fixed px-2.5 py-1 text-xs font-semibold text-on-secondary-fixed">
-                    Class of {year}
-                    <button type="button" onClick={() => setSelectedGraduationYears((current) => current.filter((item) => item !== year))} aria-label={`Remove class of ${year} filter`} className="inline-flex h-5 w-5 items-center justify-center rounded-full hover:bg-white/70">
+                    {tr('Class of {p0}', { p0: year })}
+                    <button type="button" onClick={() => setSelectedGraduationYears((current) => current.filter((item) => item !== year))} aria-label={tr('Remove class of {p0} filter', { p0: year })} className="inline-flex h-5 w-5 items-center justify-center rounded-full hover:bg-white/70">
                       <Icon name="close" className="!text-[13px]" />
                     </button>
                   </span>
@@ -314,7 +320,7 @@ export default function FeedPage() {
                   return (
                     <span key={postType} className="inline-flex items-center gap-1 rounded-full bg-secondary-fixed px-2.5 py-1 text-xs font-semibold text-on-secondary-fixed">
                       {label}
-                      <button type="button" onClick={() => setSelectedPostTypes((current) => current.filter((item) => item !== postType))} aria-label={`Remove ${label} filter`} className="inline-flex h-5 w-5 items-center justify-center rounded-full hover:bg-white/70">
+                      <button type="button" onClick={() => setSelectedPostTypes((current) => current.filter((item) => item !== postType))} aria-label={tr('Remove {p0} filter', { p0: label })} className="inline-flex h-5 w-5 items-center justify-center rounded-full hover:bg-white/70">
                         <Icon name="close" className="!text-[13px]" />
                       </button>
                     </span>
@@ -322,8 +328,8 @@ export default function FeedPage() {
                 })}
                 {partnershipsOnly && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-secondary-fixed px-2.5 py-1 text-xs font-semibold text-on-secondary-fixed">
-                    Competition partnerships
-                    <button type="button" onClick={() => setPartnershipsOnly(false)} aria-label="Remove competition partnerships filter" className="inline-flex h-5 w-5 items-center justify-center rounded-full hover:bg-white/70">
+                    {tr('Competition partnerships')}
+                    <button type="button" onClick={() => setPartnershipsOnly(false)} aria-label={tr('Remove competition partnerships filter')} className="inline-flex h-5 w-5 items-center justify-center rounded-full hover:bg-white/70">
                       <Icon name="close" className="!text-[13px]" />
                     </button>
                   </span>
@@ -333,19 +339,19 @@ export default function FeedPage() {
             {authorFilterOpen && (
               <div
                 role="dialog"
-                aria-label="Filter posts"
+                aria-label={tr('Filter posts')}
                 className="absolute right-0 top-full z-40 mt-2 max-h-[80vh] w-[min(42rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-outline-variant/60 bg-white p-4 shadow-float"
               >
                 <div className="flex items-center justify-between gap-3 border-b border-outline-variant/50 pb-3">
                   <div>
-                    <h2 className="font-headline text-lg font-semibold text-primary">Customize your feed</h2>
-                    <p className="mt-0.5 text-xs text-on-surface-variant">Choose who and what you want to see.</p>
+                    <h2 className="font-headline text-lg font-semibold text-primary">{t('feed.customizeYourFeed', 'Customize your feed')}</h2>
+                    <p className="mt-0.5 text-xs text-on-surface-variant">{t('feed.chooseWhoAndWhatYou', 'Choose who and what you want to see.')}</p>
                   </div>
-                  <button type="button" onClick={clearAllFilters} className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-secondary hover:bg-surface-container-low">Clear all</button>
+                  <button type="button" onClick={clearAllFilters} className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-secondary hover:bg-surface-container-low">{t('feed.clearAll', 'Clear all')}</button>
                 </div>
                 <div className="grid gap-3 pt-3 sm:grid-cols-2">
                   <fieldset className="rounded-xl border border-outline-variant/50 p-3">
-                    <legend className="px-1 text-sm font-semibold text-primary">People</legend>
+                    <legend className="px-1 text-sm font-semibold text-primary">{t('feed.people', 'People')}</legend>
                     <div className="grid gap-1 sm:grid-cols-2">
                       {authorFilters.map((filter) => (
                         <label key={filter.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-surface-container-low">
@@ -364,7 +370,7 @@ export default function FeedPage() {
                   </fieldset>
 
                   <fieldset className="rounded-xl border border-outline-variant/50 p-3">
-                    <legend className="px-1 text-sm font-semibold text-primary">Post type</legend>
+                    <legend className="px-1 text-sm font-semibold text-primary">{tr('Post type')}</legend>
                     <div className="space-y-1">
                       {postTypeFilters.map((filter) => (
                         <label key={filter.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-surface-container-low">
@@ -386,13 +392,13 @@ export default function FeedPage() {
                           onChange={(event) => setPartnershipsOnly(event.target.checked)}
                           className="h-4 w-4 accent-secondary"
                         />
-                        Competition partnerships
+                        {tr('Competition partnerships')}
                       </label>
                     </div>
                   </fieldset>
 
                   <fieldset className="rounded-xl border border-outline-variant/50 p-3">
-                    <legend className="px-1 text-sm font-semibold text-primary">Account verification</legend>
+                    <legend className="px-1 text-sm font-semibold text-primary">{t('feed.accountVerification', 'Account verification')}</legend>
                     <div className="space-y-1">
                       {verificationFilters.map((filter) => (
                         <label key={filter.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-surface-container-low">
@@ -411,35 +417,35 @@ export default function FeedPage() {
                   </fieldset>
 
                   <fieldset className="min-w-0 rounded-xl border border-outline-variant/50 p-3">
-                    <legend className="px-1 text-sm font-semibold text-primary">Universities</legend>
-                    <input value={universitySearch} onChange={(event) => setUniversitySearch(event.target.value)} placeholder="Search universities" aria-label="Search universities" className="input !py-2 text-sm" />
-                    <div className="mt-2 max-h-40 space-y-0.5 overflow-y-auto" aria-label="University choices">
+                    <legend className="px-1 text-sm font-semibold text-primary">{t('feed.universities', 'Universities')}</legend>
+                    <input value={universitySearch} onChange={(event) => setUniversitySearch(event.target.value)} placeholder={tr('Search universities')} aria-label={tr('Search universities')} className="input !py-2 text-sm" />
+                    <div className="mt-2 max-h-40 space-y-0.5 overflow-y-auto" aria-label={tr('University choices')}>
                       {visibleUniversities.map((name) => (
                         <label key={name} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-surface-container-low">
                           <input type="checkbox" checked={selectedUniversities.includes(name)} onChange={() => setSelectedUniversities(selectedUniversities.includes(name) ? selectedUniversities.filter((item) => item !== name) : [...selectedUniversities, name])} className="h-4 w-4 accent-secondary" />
-                          <span className="truncate">{name}</span>
+                          <span className="truncate">{tr(name)}</span>
                         </label>
                       ))}
-                      {!visibleUniversities.length && <p className="px-2 py-3 text-xs text-on-surface-variant">No universities found.</p>}
+                      {!visibleUniversities.length && <p className="px-2 py-3 text-xs text-on-surface-variant">{t('feed.noUniversitiesFound', 'No universities found.')}</p>}
                     </div>
                   </fieldset>
 
                   <fieldset className="min-w-0 rounded-xl border border-outline-variant/50 p-3">
-                    <legend className="px-1 text-sm font-semibold text-primary">Majors</legend>
-                    <input value={majorSearch} onChange={(event) => setMajorSearch(event.target.value)} placeholder="Search majors" aria-label="Search majors" className="input !py-2 text-sm" />
-                    <div className="mt-2 max-h-40 space-y-0.5 overflow-y-auto" aria-label="Major choices">
+                    <legend className="px-1 text-sm font-semibold text-primary">{t('feed.majors', 'Majors')}</legend>
+                    <input value={majorSearch} onChange={(event) => setMajorSearch(event.target.value)} placeholder={tr('Search majors')} aria-label={tr('Search majors')} className="input !py-2 text-sm" />
+                    <div className="mt-2 max-h-40 space-y-0.5 overflow-y-auto" aria-label={tr('Major choices')}>
                       {visibleMajors.map((name) => (
                         <label key={name} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-surface-container-low">
                           <input type="checkbox" checked={selectedMajors.includes(name)} onChange={() => setSelectedMajors(selectedMajors.includes(name) ? selectedMajors.filter((item) => item !== name) : [...selectedMajors, name])} className="h-4 w-4 accent-secondary" />
-                          <span className="truncate">{name}</span>
+                          <span className="truncate">{tr(name)}</span>
                         </label>
                       ))}
-                      {!visibleMajors.length && <p className="px-2 py-3 text-xs text-on-surface-variant">No majors found.</p>}
+                      {!visibleMajors.length && <p className="px-2 py-3 text-xs text-on-surface-variant">{t('feed.noMajorsFound', 'No majors found.')}</p>}
                     </div>
                   </fieldset>
 
                   <fieldset className="rounded-xl border border-outline-variant/50 p-3 sm:col-span-2">
-                    <legend className="px-1 text-sm font-semibold text-primary">Graduation year</legend>
+                    <legend className="px-1 text-sm font-semibold text-primary">{t('feed.graduationYear', 'Graduation year')}</legend>
                     <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
                       {graduationYearOptions.map((year) => (
                         <label key={year} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-surface-container-low">
@@ -451,29 +457,29 @@ export default function FeedPage() {
                               : [...current, year])}
                             className="h-4 w-4 accent-secondary"
                           />
-                          Class of {year}
+                          {tr('Class of {p0}', { p0: year })}
                         </label>
                       ))}
                     </div>
                   </fieldset>
                 </div>
                 <div className="mt-3 flex items-center justify-between border-t border-outline-variant/50 pt-3">
-                  <p className="text-xs text-on-surface-variant" aria-live="polite">{visible.length} posts match your filters</p>
-                  <button type="button" onClick={() => setAuthorFilterOpen(false)} className="btn-primary !px-4 !py-2 text-sm">Done</button>
+                  <p className="text-xs text-on-surface-variant" aria-live="polite">{tr('{p0} posts match your filters', { p0: visible.length })}</p>
+                  <button type="button" onClick={() => setAuthorFilterOpen(false)} className="btn-primary !px-4 !py-2 text-sm">{t('feed.done', 'Done')}</button>
                 </div>
               </div>
             )}
           </div>
         </div>
         {(selectedUniversities.length > 0 || selectedMajors.length > 0) && (
-          <div className="flex flex-wrap items-center gap-2" aria-label="Selected feed filters">
+          <div className="flex flex-wrap items-center gap-2" aria-label={tr('Selected feed filters')}>
             {selectedUniversities.map((name) => (
               <span key={name} className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary-fixed px-3 py-1 text-xs font-semibold text-on-secondary-fixed">
-                <span className="truncate">{name}</span>
+                <span className="truncate">{tr(name)}</span>
                 <button
                   type="button"
                   onClick={() => removeUniversity(name)}
-                  aria-label={`Remove ${name} university filter`}
+                  aria-label={tr('Remove {p0} university filter', { p0: name })}
                   className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary"
                 >
                   <Icon name="close" className="!text-[14px]" />
@@ -482,11 +488,11 @@ export default function FeedPage() {
             ))}
             {selectedMajors.map((name) => (
               <span key={name} className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary-fixed px-3 py-1 text-xs font-semibold text-on-secondary-fixed">
-                <span className="truncate">{name}</span>
+                <span className="truncate">{tr(name)}</span>
                 <button
                   type="button"
                   onClick={() => removeMajor(name)}
-                  aria-label={`Remove ${name} major filter`}
+                  aria-label={tr('Remove {p0} major filter', { p0: tr(name) })}
                   className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary"
                 >
                   <Icon name="close" className="!text-[14px]" />
@@ -504,13 +510,13 @@ export default function FeedPage() {
               className={cx('chip whitespace-nowrap', channel === c.id ? 'bg-secondary text-white' : 'bg-white text-on-surface-variant')}
             >
               <span className="h-2 w-2 rounded-full" style={{ background: channel === c.id ? '#fff' : c.color }} />
-              {c.name}
+              {tr(c.name)}
             </button>
           ))}
         </div>
 
         {visible.length === 0 && (
-          <div className="card p-10 text-center text-sm text-on-surface-variant">No posts found for your selected filters.</div>
+          <div className="card p-10 text-center text-sm text-on-surface-variant">{t('feed.noPostsFoundForYour', 'No posts found for your selected filters.')}</div>
         )}
         {visible.map((p, i) => (
           <div key={p.id} className="space-y-4">

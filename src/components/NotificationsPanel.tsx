@@ -1,3 +1,4 @@
+import { tr, formatDate } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -10,12 +11,12 @@ import { Icon, cx } from './ui';
 function relativeTime(value: string) {
   const elapsed = Math.max(0, Date.now() - Date.parse(value));
   const minutes = Math.floor(elapsed / 60_000);
-  if (minutes < 1) return 'Just now';
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1) return tr('Just now');
+  if (minutes < 60) return tr('{p0}m ago', { p0: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return tr('{p0}h ago', { p0: hours });
   const days = Math.floor(hours / 24);
-  return days < 7 ? `${days}d ago` : new Date(value).toLocaleDateString();
+  return days < 7 ? tr('{p0}d ago', { p0: days }) : formatDate(value);
 }
 
 function groupedItems(items: NotificationItem[]) {
@@ -40,8 +41,8 @@ function NotificationRows({
   return (
     <div>
       {groupedItems(items).map(([group, groupItems]) => (
-        <section key={group} aria-label={group}>
-          <h3 className="px-4 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">{group}</h3>
+        <section key={group} aria-label={tr(group)}>
+          <h3 className="px-4 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">{tr(group)}</h3>
           <div>
             {groupItems.map((item) => (
               <Link
@@ -68,7 +69,7 @@ function NotificationRows({
                   </span>
                   <span className="mt-1 block text-xs text-on-surface-variant">{relativeTime(item.createdAt)}</span>
                 </span>
-                {!item.readAt && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-secondary" aria-label="Unread" />}
+                {!item.readAt && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-secondary" aria-label={tr('Unread')} />}
               </Link>
             ))}
           </div>
@@ -80,7 +81,7 @@ function NotificationRows({
 
 function NotificationSkeleton() {
   return (
-    <div className="space-y-4 p-4" aria-label="Loading notifications">
+    <div className="space-y-4 p-4" aria-label={tr('Loading notifications')}>
       {Array.from({ length: 5 }, (_, index) => (
         <div key={index} className="flex items-center gap-3">
           <span className="h-10 w-10 animate-pulse rounded-full bg-surface-container" />
@@ -111,24 +112,24 @@ function Preferences({
   }, [loadPreferences, user]);
 
   const options: { key: keyof NotificationPreferences; label: string; detail: string }[] = [
-    { key: 'messages', label: 'Messages', detail: 'New messages and replies' },
-    { key: 'mentions', label: 'Mentions', detail: 'When someone mentions you' },
-    { key: 'updates', label: 'Community updates', detail: 'Important Academix announcements' },
+    { key: 'messages', get label() { return tr('Messages'); }, get detail() { return tr('New messages and replies'); } },
+    { key: 'mentions', get label() { return tr('Mentions'); }, get detail() { return tr('When someone mentions you'); } },
+    { key: 'updates', get label() { return tr('Community updates'); }, get detail() { return tr('Important Academix announcements'); } },
   ];
 
   return (
     <div>
       <div className="flex items-center gap-2 border-b border-outline-variant/50 px-4 py-3">
-        <button type="button" onClick={onBack} aria-label="Back to notifications" className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-semibold text-secondary hover:bg-surface-container-low">
+        <button type="button" onClick={onBack} aria-label={tr('Back to notifications')} className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-semibold text-secondary hover:bg-surface-container-low">
           <Icon name="arrow_back" className="!text-[16px]" />
-          <span>Back to notifications</span>
+          <span>{tr('Back to notifications')}</span>
         </button>
-        <h2 className="flex-1 font-semibold text-primary">Notification preferences</h2>
+        <h2 className="flex-1 font-semibold text-primary">{tr('Notification preferences')}</h2>
       </div>
       {error ? (
         <div className="p-5 text-sm text-error">
           <p>{error}</p>
-          <button type="button" onClick={() => user && void loadPreferences(user)} className="mt-2 font-semibold underline">Retry</button>
+          <button type="button" onClick={() => user && void loadPreferences(user)} className="mt-2 font-semibold underline">{tr('Retry')}</button>
         </div>
       ) : loading ? <NotificationSkeleton /> : (
         <div className="divide-y divide-outline-variant/40">
@@ -189,7 +190,7 @@ export function NotificationFeed({
         .then(() => {
           if (item.conversationId) useApp.getState().markRead(item.conversationId);
         })
-        .catch(() => showToast('Unable to update notification status', 'error'));
+        .catch(() => showToast(tr('Unable to update notification status'), 'error'));
     }
     onClose?.();
   };
@@ -200,7 +201,7 @@ export function NotificationFeed({
       .then(() => {
         for (const item of items) if (item.conversationId) useApp.getState().markRead(item.conversationId);
       })
-      .catch(() => showToast('Unable to mark notifications as read', 'error'));
+      .catch(() => showToast(tr('Unable to mark notifications as read'), 'error'));
   };
 
   return (
@@ -210,20 +211,20 @@ export function NotificationFeed({
       ) : (
         <>
           <div className="flex items-center gap-2 border-b border-outline-variant/50 px-4 py-3">
-            <h2 className="flex-1 font-headline text-lg font-semibold text-primary">Notifications</h2>
+            <h2 className="flex-1 font-headline text-lg font-semibold text-primary">{tr('Notifications')}</h2>
             <button
               type="button"
               onClick={handleMarkAllRead}
               disabled={unreadCount === 0}
               className="text-xs font-semibold text-secondary hover:underline disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Mark all as read
+              {tr('Mark all as read')}
             </button>
             {!fullPage && (
               <button
                 type="button"
                 onClick={() => setShowPreferences(true)}
-                aria-label="Notification settings"
+                aria-label={tr('Notification settings')}
                 className="rounded-full p-1.5 text-on-surface-variant hover:bg-surface-container-low"
               >
                 <Icon name="settings" className="!text-[20px]" />
@@ -246,20 +247,20 @@ export function NotificationFeed({
                   tab === value ? 'border-secondary text-secondary' : 'border-transparent text-on-surface-variant hover:text-on-surface',
                 )}
               >
-                {label}
+                {tr(label)}
               </button>
             ))}
           </div>
           <div className={cx('min-h-0 flex-1 overflow-y-auto', fullPage ? 'max-h-[65vh]' : 'max-h-[calc(100dvh-150px)] lg:max-h-[calc(70vh-150px)]')}>
             {!user ? (
               <div className="p-7 text-center">
-                <p className="text-sm text-on-surface-variant">Sign in to see your notifications.</p>
-                <Link to="/auth" onClick={onClose} className="mt-3 inline-block text-sm font-semibold text-secondary hover:underline">Sign in</Link>
+                <p className="text-sm text-on-surface-variant">{tr('Sign in to see your notifications.')}</p>
+                <Link to="/auth" onClick={onClose} className="mt-3 inline-block text-sm font-semibold text-secondary hover:underline">{tr('Sign in')}</Link>
               </div>
             ) : error ? (
               <div className="flex flex-col items-center gap-2 p-8 text-center">
                 <p className="text-sm text-error">{error}</p>
-                <button type="button" onClick={() => user && void refresh(user, tab)} className="btn-secondary text-sm">Retry</button>
+                <button type="button" onClick={() => user && void refresh(user, tab)} className="btn-secondary text-sm">{tr('Retry')}</button>
               </div>
             ) : loading ? <NotificationSkeleton /> : items.length > 0 ? (
               <>
@@ -267,7 +268,7 @@ export function NotificationFeed({
                 {hasMore && (
                   <div className="p-3 text-center">
                     <button type="button" disabled={loadingMore} onClick={() => user && void loadMore(user, tab)} className="text-sm font-semibold text-secondary hover:underline disabled:opacity-50">
-                      {loadingMore ? 'Loading…' : 'Load more'}
+                      {loadingMore ? tr('Loading…') : tr('Load more')}
                     </button>
                   </div>
                 )}
@@ -275,18 +276,18 @@ export function NotificationFeed({
             ) : tab === 'all' && totalCount === 0 && groups.length === 0 ? (
               <div className="flex flex-col items-center px-8 py-10 text-center">
                 <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-secondary-fixed text-secondary"><Icon name="done_all" /></span>
-                <p className="font-semibold text-primary">You’re all caught up</p>
-                <p className="mt-1 text-sm text-on-surface-variant">We’ll let you know when something new comes in.</p>
+                <p className="font-semibold text-primary">{tr('You’re all caught up')}</p>
+                <p className="mt-1 text-sm text-on-surface-variant">{tr('We’ll let you know when something new comes in.')}</p>
               </div>
             ) : (
               <p className="p-6 text-center text-sm text-on-surface-variant">
-                {tab === 'unread' ? 'No unread notifications.' : tab === 'messages' ? 'No message notifications.' : tab === 'updates' ? 'No updates yet.' : 'No notifications yet.'}
+                {tab === 'unread' ? tr('No unread notifications.') : tab === 'messages' ? tr('No message notifications.') : tab === 'updates' ? tr('No updates yet.') : tr('No notifications yet.')}
               </p>
             )}
           </div>
           {!fullPage && (
             <Link to="/notifications" onClick={onClose} className="border-t border-outline-variant/50 px-4 py-3 text-center text-sm font-semibold text-secondary hover:bg-surface-container-low">
-              View all notifications
+              {tr('View all notifications')}
             </Link>
           )}
         </>

@@ -1,0 +1,11 @@
+/node_modules
+/dist
+/server
+/docs
+.git
+.claude
+.env*
+/*.xlsx
+/Dockerfile
+/docker-compose.yml
+/nginx.conf

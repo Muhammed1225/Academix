@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -129,26 +130,26 @@ export default function UniversityAdmissionCalculator({
   const checkChances = (event: FormEvent) => {
     event.preventDefault();
     const nextErrors: Record<string, string> = {};
-    if (!professionGroup) nextErrors.professionGroup = 'Select your profession group.';
-    if (subgroup === '' && groupRule?.subgroups.length) nextErrors.subgroup = 'Select a subgroup.';
+    if (!professionGroup) nextErrors.professionGroup = tr('Select your profession group.');
+    if (subgroup === '' && groupRule?.subgroups.length) nextErrors.subgroup = tr('Select a subgroup.');
 
     if (showSubjectScores) {
       for (const subject of graduationSubjects) {
         if (!isValidScore(subjectScores[subject.id] ?? '', subject.maximum)) {
-          nextErrors[`graduation-${subject.id}`] = `Enter a whole number from 0 to ${subject.maximum}.`;
+          nextErrors[`graduation-${subject.id}`] = tr('Enter a whole number from 0 to {p0}.', { p0: subject.maximum });
         }
       }
       for (const subject of admissionSubjects) {
         if (!isValidScore(subjectScores[subject.id] ?? '', subject.maximum)) {
-          nextErrors[`admission-${subject.id}`] = `Enter a whole number from 0 to ${subject.maximum}.`;
+          nextErrors[`admission-${subject.id}`] = tr('Enter a whole number from 0 to {p0}.', { p0: subject.maximum });
         }
       }
     } else {
       if (!isValidScore(graduationScore, admissionRules.graduationMaximum)) {
-        nextErrors.graduationScore = `Enter a whole number from 0 to ${admissionRules.graduationMaximum}.`;
+        nextErrors.graduationScore = tr('Enter a whole number from 0 to {p0}.', { p0: admissionRules.graduationMaximum });
       }
       if (professionGroup !== 'Group V' && !isValidScore(admissionScore, admissionRules.admissionMaximum)) {
-        nextErrors.admissionScore = `Enter a whole number from 0 to ${admissionRules.admissionMaximum}.`;
+        nextErrors.admissionScore = tr('Enter a whole number from 0 to {p0}.', { p0: admissionRules.admissionMaximum });
       }
     }
 
@@ -188,22 +189,22 @@ export default function UniversityAdmissionCalculator({
   const groupOptions = groupRule?.subgroups ?? [];
 
   return (
-    <Modal open={open} onClose={onClose} width="max-w-3xl" label="University admission calculator">
+    <Modal open={open} onClose={onClose} width="max-w-3xl" label={tr('University admission calculator')}>
       <div className="flex items-start justify-between gap-4 border-b border-outline-variant/50 p-5 sm:p-7">
         <div>
-          <p className="eyebrow text-secondary">Admission planner</p>
-          <h2 className="mt-1 font-headline text-2xl font-semibold text-primary">Which universities can I get into?</h2>
-          <p className="mt-2 text-sm text-on-surface-variant">Enter your exam results and study preferences to prepare an admission estimate.</p>
+          <p className="eyebrow text-secondary">{tr('Admission planner')}</p>
+          <h2 className="mt-1 font-headline text-2xl font-semibold text-primary">{tr('Which universities can I get into?')}</h2>
+          <p className="mt-2 text-sm text-on-surface-variant">{tr('Enter your exam results and study preferences to prepare an admission estimate.')}</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close calculator" className="btn-ghost !p-2">
+        <button type="button" onClick={onClose} aria-label={tr('Close calculator')} className="btn-ghost !p-2">
           <Icon name="close" />
         </button>
       </div>
 
       <form onSubmit={checkChances} className="space-y-7 p-5 sm:p-7">
         <section aria-labelledby="profession-group-heading">
-          <h3 id="profession-group-heading" className="font-semibold text-primary">A. Select your profession group</h3>
-          <p className="mt-1 text-sm text-on-surface-variant">Choose one group from the Azerbaijani university entrance examination.</p>
+          <h3 id="profession-group-heading" className="font-semibold text-primary">{tr('A. Select your profession group')}</h3>
+          <p className="mt-1 text-sm text-on-surface-variant">{tr('Choose one group from the Azerbaijani university entrance examination.')}</p>
           <div role="radiogroup" aria-labelledby="profession-group-heading" className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
             {professionGroups.map((group) => {
               const selected = professionGroup === group;
@@ -221,7 +222,7 @@ export default function UniversityAdmissionCalculator({
                       : 'border-outline-variant text-on-surface-variant hover:bg-surface-container-low',
                   )}
                 >
-                  {group}
+                  {tr(group)}
                 </button>
               );
             })}
@@ -230,41 +231,41 @@ export default function UniversityAdmissionCalculator({
         </section>
 
         <section aria-labelledby="university-profession-heading">
-          <h3 id="university-profession-heading" className="font-semibold text-primary">B. Select a university and profession</h3>
-          <p className="mt-1 text-sm text-on-surface-variant">Choose a university, a profession, both, or leave both blank.</p>
+          <h3 id="university-profession-heading" className="font-semibold text-primary">{tr('B. Select a university and profession')}</h3>
+          <p className="mt-1 text-sm text-on-surface-variant">{tr('Choose a university, a profession, both, or leave both blank.')}</p>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
-            <SearchableSelect label="University" value={university} options={universities} optional onChange={setUniversity} />
-            <SearchableSelect label="Profession / major" value={profession} options={majors} optional onChange={setProfession} />
+            <SearchableSelect label={tr('University')} value={university} options={universities} optional onChange={setUniversity} />
+            <SearchableSelect label={tr('Profession / major')} value={profession} options={majors} optional onChange={setProfession} />
           </div>
-          <p className="mt-2 text-xs text-on-surface-variant">Group-specific programme availability will be connected when verified admissions data is added.</p>
+          <p className="mt-2 text-xs text-on-surface-variant">{tr('Group-specific programme availability will be connected when verified admissions data is added.')}</p>
         </section>
 
         <section aria-labelledby="exam-scores-heading">
-          <h3 id="exam-scores-heading" className="font-semibold text-primary">C. Enter your examination scores</h3>
+          <h3 id="exam-scores-heading" className="font-semibold text-primary">{tr('C. Enter your examination scores')}</h3>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <ScoreInput
-              label="Graduation (Release) Exam Score"
+              label={tr('Graduation (Release) Exam Score')}
               maximum={admissionRules.graduationMaximum}
               value={displayedGraduationScore}
               error={errors.graduationScore}
               readOnly={showSubjectScores}
-              placeholder={showSubjectScores && graduationCalculated === null ? 'Enter all subject scores' : undefined}
+              placeholder={showSubjectScores && graduationCalculated === null ? tr('Enter all subject scores') : undefined}
               onChange={(value) => setScore(value, setGraduationScore, 'graduationScore')}
             />
             <ScoreInput
-              label="University Admission Exam Score"
+              label={tr('University Admission Exam Score')}
               maximum={admissionRules.admissionMaximum}
               value={displayedAdmissionScore}
               error={errors.admissionScore}
               readOnly={showSubjectScores || professionGroup === 'Group V'}
               placeholder={professionGroup === 'Group V'
-                ? 'Not required for Group V'
-                : showSubjectScores && admissionCalculated === null ? 'Enter all subject scores' : undefined}
+                ? tr('Not required for Group V')
+                : showSubjectScores && admissionCalculated === null ? tr('Enter all subject scores') : undefined}
               onChange={(value) => setScore(value, setAdmissionScore, 'admissionScore')}
             />
           </div>
           {showSubjectScores && (
-            <p className="mt-2 text-xs text-on-surface-variant">Totals are calculated from all applicable subject scores using the published DİM subject coefficients.</p>
+            <p className="mt-2 text-xs text-on-surface-variant">{tr('Totals are calculated from all applicable subject scores using the published DİM subject coefficients.')}</p>
           )}
         </section>
 
@@ -276,25 +277,25 @@ export default function UniversityAdmissionCalculator({
             className="flex items-center gap-2 text-sm font-semibold text-secondary hover:underline"
           >
             <Icon name={showSubjectScores ? 'expand_less' : 'expand_more'} />
-            Enter individual subject scores
+            {tr('Enter individual subject scores')}
           </button>
           {showSubjectScores && (
             <div className="mt-4 space-y-5">
               <div className="rounded-xl bg-surface-container-low/60 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h4 className="font-semibold text-primary">Graduation examination</h4>
-                    <p className="mt-1 text-xs text-on-surface-variant">First-stage subjects are the same for every profession group; each subject is scored out of 100.</p>
+                    <h4 className="font-semibold text-primary">{tr('Graduation examination')}</h4>
+                    <p className="mt-1 text-xs text-on-surface-variant">{tr('First-stage subjects are the same for every profession group; each subject is scored out of 100.')}</p>
                   </div>
                   <label className="text-xs font-semibold text-primary">
-                    Examination language
+                    {tr('Examination language')}
                     <select
                       value={examinationLanguage}
                       onChange={(event) => changeLanguage(event.target.value as ExaminationLanguage)}
                       className="input mt-1 !py-2 text-sm"
                     >
-                      <option value="az">Azerbaijani</option>
-                      <option value="ru">Russian</option>
+                      <option value="az">{tr('Azerbaijani')}</option>
+                      <option value="ru">{tr('Russian')}</option>
                     </select>
                   </label>
                 </div>
@@ -304,20 +305,20 @@ export default function UniversityAdmissionCalculator({
               {professionGroup ? (
                 professionGroup === 'Group V' ? (
                   <div className="rounded-xl border border-secondary/20 bg-secondary-fixed/50 p-4">
-                    <h4 className="font-semibold text-primary">No second-stage admission examination</h4>
-                    <p className="mt-1 text-sm text-on-surface-variant">{groupRule?.admissionNote}</p>
+                    <h4 className="font-semibold text-primary">{tr('No second-stage admission examination')}</h4>
+                    <p className="mt-1 text-sm text-on-surface-variant">{groupRule?.admissionNote && tr(groupRule.admissionNote)}</p>
                   </div>
                 ) : (
                   <div className="rounded-xl bg-surface-container-low/60 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <h4 className="font-semibold text-primary">Admission examination — {professionGroup}</h4>
-                        <p className="mt-1 text-xs text-on-surface-variant">Raw subject scores are out of 100; DİM coefficients are applied when calculating the stage total.</p>
+                        <h4 className="font-semibold text-primary">{tr('Admission examination — {p0}', { p0: tr(professionGroup) })}</h4>
+                        <p className="mt-1 text-xs text-on-surface-variant">{tr('Raw subject scores are out of 100; DİM coefficients are applied when calculating the stage total.')}</p>
                       </div>
                       {groupOptions.length > 0 && (
                         <fieldset>
-                          <legend className="text-xs font-semibold text-primary">Subgroup</legend>
-                          <div role="radiogroup" aria-label="Profession subgroup" className="mt-1 flex flex-wrap gap-2">
+                          <legend className="text-xs font-semibold text-primary">{tr('Subgroup')}</legend>
+                          <div role="radiogroup" aria-label={tr('Profession subgroup')} className="mt-1 flex flex-wrap gap-2">
                             {groupOptions.map((option) => (
                               <button
                                 key={option.id}
@@ -332,7 +333,7 @@ export default function UniversityAdmissionCalculator({
                                     : 'border-outline-variant bg-white text-on-surface-variant hover:border-secondary/40',
                                 )}
                               >
-                                {option.label}
+                                {tr(option.label)}
                               </button>
                             ))}
                           </div>
@@ -343,12 +344,12 @@ export default function UniversityAdmissionCalculator({
                   </div>
                 )
               ) : (
-                <p className="rounded-xl bg-surface-container-low p-4 text-sm text-on-surface-variant">Select a profession group to see its second-stage examination subjects.</p>
+                <p className="rounded-xl bg-surface-container-low p-4 text-sm text-on-surface-variant">{tr('Select a profession group to see its second-stage examination subjects.')}</p>
               )}
 
               <p className="text-xs text-on-surface-variant">
-                Rules source: <a href={admissionRules.source} target="_blank" rel="noreferrer" className="font-semibold text-secondary underline">State Examination Centre (DİM)</a>
-                {' '}· {admissionRules.academicYear} rules checked {admissionRules.verifiedOn}.
+                {tr('Rules source:')} <a href={admissionRules.source} target="_blank" rel="noreferrer" className="font-semibold text-secondary underline">{tr('State Examination Centre (DİM)')}</a>
+                {' '}· {tr('{p0} rules checked {p1}.', { p0: admissionRules.academicYear, p1: admissionRules.verifiedOn })}
               </p>
             </div>
           )}
@@ -356,7 +357,7 @@ export default function UniversityAdmissionCalculator({
 
         <div className="border-t border-outline-variant/50 pt-5">
           <button type="submit" className="btn-primary w-full justify-center sm:w-auto">
-            Check my chances
+            {tr('Check my chances')}
             <Icon name="arrow_forward" />
           </button>
         </div>
@@ -386,8 +387,8 @@ function SubjectFields({
           <label key={subject.id} className="block text-xs font-semibold text-primary">
             {subject.name}
             <span className="mt-1 block font-normal text-on-surface-variant">
-              Raw score 0–{subject.maximum} · coefficient {subject.coefficient}
-              {section === 'admission' ? ` · weighted maximum ${subject.maximum * subject.coefficient}` : ''}
+              {tr('Raw score 0–{p0} · coefficient {p1}', { p0: subject.maximum, p1: subject.coefficient })}
+              {section === 'admission' ? ` · ${tr('weighted maximum {p0}', { p0: subject.maximum * subject.coefficient })}` : ''}
             </span>
             <input
               inputMode="numeric"
@@ -426,7 +427,7 @@ function ScoreInput({
     <label className="block text-sm font-semibold text-primary">
       {label}
       <span className="mt-1 block text-xs font-normal text-on-surface-variant">
-        {readOnly && value ? 'Calculated total' : `Score range: 0–${maximum}`}
+        {readOnly && value ? tr('Calculated total') : tr('Score range: 0–{p0}', { p0: maximum })}
       </span>
       <input
         inputMode="numeric"

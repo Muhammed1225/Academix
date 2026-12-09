@@ -1,16 +1,27 @@
 # Academix
 Verified academic social network: college hubs, major explorer, peer mentorship booking, Q&amp;A inbox, and an AI admissions advisor. React + TypeScript + Vite.
 
-## Authentication
+## Backend
 
-`npm run dev` starts the Vite app and its local authentication API. The API stores accounts in `server/data/users.json` (ignored by Git) and stores salted scrypt password hashes. New passwords must be at least 12 characters and include a letter, a number, an uppercase letter, and a special character. Any valid email address is accepted; `.edu` is not required. Student / scholar and faculty / representative accounts can optionally request Gold verification using either an institutional `.edu` email or an appropriate student, faculty, or work ID (PDF, JPG, or PNG, up to 5 MB). Requests are marked pending review and do not grant a verified badge automatically; accounts without a verification request remain unverified.
+The API is the Spring Boot project `academix-backend`. It ships as a Docker image, so only Docker is needed:
 
-Identity documents are stored separately in `server/data/verification-documents` under generated filenames with restrictive file permissions. This demo does not include an administrator review or document deletion interface; production deployments must add access-controlled review, retention, and deletion workflows before collecting real identity documents. The browser receives an HTTP-only, SameSite session cookie; production deployments must serve the app and `/api/auth` over HTTPS and use persistent, access-controlled storage for account data, identity documents, and sessions.
+```bash
+docker compose up -d            # whole site: http://localhost:8088
+```
 
-For a production deployment, run `node server/auth.mjs` as the API service and route `/api/auth` to it from the same origin as the frontend. Set `NODE_ENV=production` so session cookies use the Secure flag. The included API is a small single-process service; its sessions are held in memory and clear when it restarts, so a production multi-instance deployment should replace that session store with a shared persistent store.
+To work on the frontend, run just the backend (with its MySQL) and Vite:
 
-## Subscriptions
+```bash
+docker compose up -d backend    # http://localhost:8080
+npm run dev                     # http://localhost:5173, /api is proxied to 8080
+```
 
+Each computer has its own database, kept in a Docker volume. `BACKEND_IMAGE`, `BACKEND_PORT` and `FRONTEND_PORT` can be
+overridden in `.env`. The defaults are for local use: ports are bound to localhost only.
+
+The session is an HttpOnly cookie set by the API. UI texts come from the backend's localization resources
+(`GET /api/localization/{culture}`, cultures `az-az` and `en-us`); use `t('key', 'English fallback')` from `src/i18n.ts`
+for new texts and add the key to the backend's `resources/localization/*.json`.
 The Starter/Pro/Premium plan catalog, Stripe Payment Element checkout, and Settings billing screen are described in [docs/subscriptions.md](./docs/subscriptions.md). Configure Stripe and publish the legal-policy pages before enabling paid checkout in production.
 
 ## Find students

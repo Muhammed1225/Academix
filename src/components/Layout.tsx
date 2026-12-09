@@ -1,7 +1,9 @@
+import { useI18n, useT, tr } from '../i18n';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent, type RefObject } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
-import { BRAND, colleges } from '../data/mock';
+import { BRAND } from '../data/brand';
+import { useColleges, useMentorDirectory } from '../catalogStore';
 import { clearRecentSearches, createSearchCatalog, getRecentSearches, matchesSearch, rememberSearch, relevanceScore, removeRecentSearch, type SearchCategory } from '../data/search';
 import { majors as majorOptions, universities } from '../data/educationOptions';
 import { signOut as signOutAuth } from '../authService';
@@ -15,13 +17,14 @@ import { BrandMark, Icon, Tag, cx } from './ui';
 import AskMentorModal from './AskMentorModal';
 import FilterButton from './FilterButton';
 import SettingsModal from './SettingsModal';
+import LanguageSwitcher from './LanguageSwitcher';
 
 const navItems = [
-  { to: '/', label: 'Feed', icon: 'dynamic_feed', end: true },
-  { to: '/colleges', label: 'Explore Universities', icon: 'account_balance' },
-  { to: '/mentors', label: 'Mentors', icon: 'school' },
-  { to: '/connections', label: 'Make Connections', icon: 'person_add' },
-  { to: '/inbox', label: 'Messages', icon: 'mail' },
+  { to: '/', key: 'nav.feed', get label() { return tr('Feed'); }, icon: 'dynamic_feed', end: true },
+  { to: '/colleges', key: 'nav.exploreUniversities', get label() { return tr('Explore Universities'); }, icon: 'account_balance' },
+  { to: '/mentors', key: 'nav.mentors', get label() { return tr('Mentors'); }, icon: 'school' },
+  { to: '/connections', key: 'nav.connections', get label() { return tr('Make Connections'); }, icon: 'person_add' },
+  { to: '/inbox', key: 'nav.messages', get label() { return tr('Messages'); }, icon: 'mail' },
 ];
 
 export interface FeedSearchContext {
@@ -49,6 +52,7 @@ function Header({
   selectedMajors: string[];
   setSelectedMajors: (value: string[]) => void;
 }) {
+  const t = useT();
   const signedIn = useApp((s) => s.signedIn);
   const user = useApp((s) => s.user);
   const unreadMessages = useNotifications((s) => s.unreadMessageCount);
@@ -60,6 +64,8 @@ function Header({
   const setMessageSoundsEnabled = useApp((s) => s.setMessageSoundsEnabled);
   const showToast = useApp((s) => s.showToast);
   const posts = useApp((s) => s.posts);
+  const colleges = useColleges();
+  const mentors = useMentorDirectory();
   const navigate = useNavigate();
   const location = useLocation();
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -75,11 +81,16 @@ function Header({
   const [menuOpen, setMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const searchCatalog = useMemo(() => createSearchCatalog(posts), [posts]);
+  const searchCatalog = useMemo(() => createSearchCatalog(posts, colleges, mentors), [posts, colleges, mentors]);
   const filterRootRef = useRef<HTMLDivElement>(null);
+  const culture = useI18n((state) => state.culture);
+  // Shown in the reader's language, so they are also sorted by it (t changes with the loaded translations).
+  const byLabel = useCallback((first: string, second: string) => t(first, first).localeCompare(t(second, second), culture), [t, culture]);
   const filteredUniversities = useMemo(
-    () => universities.filter((name) => name.toLocaleLowerCase().includes(universityQuery.trim().toLocaleLowerCase())),
-    [universityQuery],
+    () => universities
+      .filter((name) => [name, tr(name)].some((label) => label.toLocaleLowerCase().includes(universityQuery.trim().toLocaleLowerCase())))
+      .sort(byLabel),
+    [universityQuery, byLabel],
   );
   const availableMajors = useMemo(() => [...new Set([
     ...majorOptions,
@@ -87,9 +98,9 @@ function Header({
       ...college.majorCategories.filter((category) => category !== 'All Disciplines'),
       ...college.majors.map((major) => major.name),
     ]),
-  ])].sort((first, second) => first.localeCompare(second)), []);
+  ])].sort(byLabel), [colleges, byLabel]);
   const filteredMajors = useMemo(
-    () => availableMajors.filter((name) => name.toLocaleLowerCase().includes(majorQuery.trim().toLocaleLowerCase())),
+    () => availableMajors.filter((name) => [name, tr(name)].some((label) => label.toLocaleLowerCase().includes(majorQuery.trim().toLocaleLowerCase()))),
     [availableMajors, majorQuery],
   );
   const suggestionGroups = useMemo(() => {
@@ -98,10 +109,10 @@ function Header({
       .filter((item) => matchesSearch(`${item.title} ${item.subtitle} ${item.content}`, debouncedQuery))
       .sort((first, second) => relevanceScore(second, debouncedQuery) - relevanceScore(first, debouncedQuery));
     return [
-      { id: 'people' as const, label: 'People', icon: 'person' },
-      { id: 'universities' as const, label: 'Universities', icon: 'account_balance' },
-      { id: 'programmes' as const, label: 'Programmes', icon: 'school' },
-      { id: 'discussions' as const, label: 'Discussions', icon: 'forum' },
+      { id: 'people' as const, get label() { return tr('People'); }, icon: 'person' },
+      { id: 'universities' as const, get label() { return tr('Universities'); }, icon: 'account_balance' },
+      { id: 'programmes' as const, get label() { return tr('Programmes'); }, icon: 'school' },
+      { id: 'discussions' as const, get label() { return tr('Discussions'); }, icon: 'forum' },
     ].map((category) => ({
       ...category,
       items: matched.filter((item) => item.category === category.id).slice(0, 3),
@@ -194,9 +205,9 @@ function Header({
       await signOutAuth();
       setSignedIn(false);
       setMenuOpen(false);
-      showToast('Signed out', 'logout');
+      showToast(tr('Signed out'), 'logout');
     } catch {
-      showToast('Unable to sign out right now. Please try again.', 'error');
+      showToast(tr('Unable to sign out right now. Please try again.'), 'error');
     }
   };
 
@@ -204,7 +215,7 @@ function Header({
     <header className="fixed inset-x-0 top-0 z-50 border-b border-white/25 bg-[#0051D5] text-white shadow-header">
       <div className="mx-auto flex h-16 max-w-content items-center justify-between gap-1 px-3 sm:gap-2 sm:px-4">
         <div className="flex min-w-0 flex-[0_1_30rem] items-center gap-1.5 md:gap-6">
-          <Link to="/" className="shrink-0 text-white" aria-label={`${BRAND} feed`}>
+          <Link to="/" className="shrink-0 text-white" aria-label={tr('{p0} feed', { p0: BRAND })}>
             <span className="inline-flex items-center gap-2 font-headline text-2xl font-bold tracking-tight text-white">
               <img src="/images/academix-header-logo.png" alt="" aria-hidden="true" className="h-[45px] w-[45px] shrink-0 object-contain" />
               {BRAND}
@@ -223,14 +234,14 @@ function Header({
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search university, major, mentor, or question..."
-                aria-label="Search Academix"
+                placeholder={tr('Search university, major, mentor, or question...')}
+                aria-label={tr('Search Academix')}
                 aria-autocomplete="list"
                 aria-expanded={searchFocused}
                 className="input h-9 w-full min-w-0 rounded-full !border-0 !bg-transparent !py-1.5 pl-9 !ring-0 text-white placeholder:text-white/70 focus:!bg-transparent"
               />
             {searchFocused && (query.trim() ? (
-              <div role="group" aria-label="Search suggestions" className="absolute left-0 top-full z-[60] mt-2 max-h-[70vh] w-[min(28rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-outline-variant/60 bg-white py-2 shadow-float">
+              <div role="group" aria-label={tr('Search suggestions')} className="absolute left-0 top-full z-[60] mt-2 max-h-[70vh] w-[min(28rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-outline-variant/60 bg-white py-2 shadow-float">
                 {suggestionGroups.length ? suggestionGroups.map((group) => (
                   <section key={group.id} aria-label={group.label}>
                     <h2 className="px-4 pt-2 text-[10px] font-bold uppercase tracking-wider text-outline">{group.label}</h2>
@@ -247,19 +258,19 @@ function Header({
                           : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary-fixed text-secondary"><Icon name={group.icon} /></span>}
                         <span className="min-w-0 flex-1">
                         <span title={displayName(item.title)} className="block truncate text-sm font-semibold text-primary">{displayName(item.title)}</span>
-                          <span className="block truncate text-xs text-on-surface-variant">{item.subtitle}</span>
+                          <span className="block truncate text-xs text-on-surface-variant">{tr(item.subtitle)}</span>
                         </span>
                       </button>
                     ))}
                   </section>
-                )) : <p className="px-4 py-3 text-sm text-on-surface-variant">No suggestions found.</p>}
+                )) : <p className="px-4 py-3 text-sm text-on-surface-variant">{tr('No suggestions found.')}</p>}
                 <div className="flex flex-wrap gap-1 border-t border-outline-variant/40 px-3 py-2">
                   {[
-                    { id: 'all' as const, label: 'All' },
-                    { id: 'universities' as const, label: 'Universities' },
-                    { id: 'programmes' as const, label: 'Programmes' },
-                    { id: 'people' as const, label: 'People' },
-                    { id: 'discussions' as const, label: 'Discussions' },
+                    { id: 'all' as const, get label() { return tr('All'); } },
+                    { id: 'universities' as const, get label() { return tr('Universities'); } },
+                    { id: 'programmes' as const, get label() { return tr('Programmes'); } },
+                    { id: 'people' as const, get label() { return tr('People'); } },
+                    { id: 'discussions' as const, get label() { return tr('Discussions'); } },
                   ].map((type) => (
                     <button
                       type="button"
@@ -282,15 +293,15 @@ function Header({
                   onClick={() => openSearchResults()}
                   className="flex w-full items-center gap-2 border-t border-outline-variant/40 px-4 py-3 text-left text-sm font-semibold text-secondary hover:bg-surface-container-low"
                 >
-                  <Icon name="search" />See all results for '{query.trim()}'
+                  <Icon name="search" />{tr("See all results for '{p0}'", { p0: query.trim() })}
                 </button>
               </div>
             ) : (
-              <div role="group" aria-label="Recent searches" className="absolute left-0 top-full z-[60] mt-2 max-h-[70vh] w-[min(28rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-outline-variant/60 bg-white py-2 shadow-float">
+              <div role="group" aria-label={tr('Recent searches')} className="absolute left-0 top-full z-[60] mt-2 max-h-[70vh] w-[min(28rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-outline-variant/60 bg-white py-2 shadow-float">
                 {recentSearches.length ? (
                   <>
                     <div className="flex items-center justify-between px-4 pb-1">
-                      <h2 className="text-xs font-semibold text-on-surface-variant">Recent searches</h2>
+                      <h2 className="text-xs font-semibold text-on-surface-variant">{tr('Recent searches')}</h2>
                       <button
                         type="button"
                         onMouseDown={(event) => event.preventDefault()}
@@ -300,7 +311,7 @@ function Header({
                         }}
                         className="text-xs font-semibold text-secondary hover:underline"
                       >
-                        Clear all
+                        {tr('Clear all')}
                       </button>
                     </div>
                     {recentSearches.map((recent) => (
@@ -327,7 +338,7 @@ function Header({
                             removeRecentSearch(recent);
                             setRecentSearches(getRecentSearches());
                           }}
-                          aria-label={`Remove recent search ${recent}`}
+                          aria-label={tr('Remove recent search {p0}', { p0: recent })}
                           className="rounded-full p-1 text-outline hover:bg-white hover:text-primary"
                         >
                           <Icon name="close" className="!text-[16px]" />
@@ -335,11 +346,11 @@ function Header({
                       </div>
                     ))}
                   </>
-                ) : <p className="px-4 py-3 text-sm text-on-surface-variant">Start typing to find people, universities, programmes, and discussions.</p>}
+                ) : <p className="px-4 py-3 text-sm text-on-surface-variant">{tr('Start typing to find people, universities, programmes, and discussions.')}</p>}
               </div>
             ))}
             </form>
-            <button type="button" onClick={() => navigate('/search')} aria-label="Open search" className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low md:hidden">
+            <button type="button" onClick={() => navigate('/search')} aria-label={tr('Open search')} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low md:hidden">
               <Icon name="search" />
             </button>
           <div ref={filterRootRef} className="relative shrink-0">
@@ -360,10 +371,10 @@ function Header({
             {filterOpen && (
               <div
                 role="dialog"
-                aria-label="Filter by university and major"
+                aria-label={tr('Filter by university and major')}
                 className="absolute right-0 top-full z-[70] mt-2 flex max-h-[min(70vh,34rem)] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-outline-variant/60 bg-white shadow-float"
               >
-                <div className="grid grid-cols-2 border-b border-outline-variant/40 p-2" role="tablist" aria-label="Filter categories">
+                <div className="grid grid-cols-2 border-b border-outline-variant/40 p-2" role="tablist" aria-label={tr('Filter categories')}>
                   <button
                     type="button"
                     role="tab"
@@ -373,7 +384,7 @@ function Header({
                     onClick={() => setFilterSection('universities')}
                     className={cx('flex items-center justify-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold transition-colors', filterSection === 'universities' ? 'bg-secondary-fixed text-secondary' : 'text-on-surface-variant hover:bg-surface-container-low')}
                   >
-                    Universities
+                    {tr('Universities')}
                     <span className="rounded-full bg-white px-1.5 py-0.5 text-xs">{draftUniversities.length}</span>
                   </button>
                   <button
@@ -385,7 +396,7 @@ function Header({
                     onClick={() => setFilterSection('majors')}
                     className={cx('flex items-center justify-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold transition-colors', filterSection === 'majors' ? 'bg-secondary-fixed text-secondary' : 'text-on-surface-variant hover:bg-surface-container-low')}
                   >
-                    Majors
+                    {tr('Majors')}
                     <span className="rounded-full bg-white px-1.5 py-0.5 text-xs">{draftMajors.length}</span>
                   </button>
                 </div>
@@ -393,54 +404,54 @@ function Header({
                   <div id="university-filter-panel" role="tabpanel" aria-labelledby="university-filter-tab" className="flex min-h-0 flex-1 flex-col">
                     <div className="flex items-center justify-between gap-2 border-b border-outline-variant/40 p-3">
                       <label className="relative min-w-0 flex-1">
-                        <span className="sr-only">Search universities</span>
+                        <span className="sr-only">{tr('Search universities')}</span>
                         <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-outline !text-[18px]" />
                         <input
                           value={universityQuery}
                           onChange={(event) => setUniversityQuery(event.target.value)}
-                          placeholder="Search universities..."
+                          placeholder={tr('Search universities...')}
                           className="input !py-2 pl-9"
                         />
                       </label>
-                      <button type="button" onClick={() => setDraftUniversities([])} disabled={draftUniversities.length === 0} className="shrink-0 rounded px-1 py-2 text-xs font-semibold text-secondary hover:bg-surface-container-low disabled:opacity-50">Clear</button>
+                      <button type="button" onClick={() => setDraftUniversities([])} disabled={draftUniversities.length === 0} className="shrink-0 rounded px-1 py-2 text-xs font-semibold text-secondary hover:bg-surface-container-low disabled:opacity-50">{tr('Clear')}</button>
                     </div>
-                    <div className="min-h-0 flex-1 overflow-y-auto p-2" role="group" aria-label="Universities">
+                    <div className="min-h-0 flex-1 overflow-y-auto p-2" role="group" aria-label={tr('Universities')}>
                       {filteredUniversities.length ? filteredUniversities.map((name) => {
                         const checked = draftUniversities.includes(name);
                         return (
                           <label key={name} className="flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm text-on-surface transition-colors hover:bg-surface-container-low focus-within:bg-surface-container-low">
                             <input type="checkbox" checked={checked} onChange={() => setDraftUniversities((current) => checked ? current.filter((item) => item !== name) : [...current, name])} className="h-4 w-4 shrink-0 accent-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary" />
-                            <span>{name}</span>
+                            <span>{tr(name)}</span>
                           </label>
                         );
-                      }) : <p className="px-2.5 py-4 text-center text-sm text-on-surface-variant">No universities found</p>}
+                      }) : <p className="px-2.5 py-4 text-center text-sm text-on-surface-variant">{tr('No universities found')}</p>}
                     </div>
                   </div>
                 ) : (
                   <div id="major-filter-panel" role="tabpanel" aria-labelledby="major-filter-tab" className="flex min-h-0 flex-1 flex-col">
                     <div className="flex items-center justify-between gap-2 border-b border-outline-variant/40 p-3">
                       <label className="relative min-w-0 flex-1">
-                        <span className="sr-only">Search majors and fields of study</span>
+                        <span className="sr-only">{tr('Search majors and fields of study')}</span>
                         <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-outline !text-[18px]" />
                         <input
                           value={majorQuery}
                           onChange={(event) => setMajorQuery(event.target.value)}
-                          placeholder="Search majors..."
+                          placeholder={tr('Search majors...')}
                           className="input !py-2 pl-9"
                         />
                       </label>
-                      <button type="button" onClick={() => setDraftMajors([])} disabled={draftMajors.length === 0} className="shrink-0 rounded px-1 py-2 text-xs font-semibold text-secondary hover:bg-surface-container-low disabled:opacity-50">Clear</button>
+                      <button type="button" onClick={() => setDraftMajors([])} disabled={draftMajors.length === 0} className="shrink-0 rounded px-1 py-2 text-xs font-semibold text-secondary hover:bg-surface-container-low disabled:opacity-50">{tr('Clear')}</button>
                     </div>
-                    <div className="min-h-0 flex-1 overflow-y-auto p-2" role="group" aria-label="Majors and fields of study">
+                    <div className="min-h-0 flex-1 overflow-y-auto p-2" role="group" aria-label={tr('Majors and fields of study')}>
                       {filteredMajors.length ? filteredMajors.map((name) => {
                         const checked = draftMajors.includes(name);
                         return (
                           <label key={name} className="flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm text-on-surface transition-colors hover:bg-surface-container-low focus-within:bg-surface-container-low">
                             <input type="checkbox" checked={checked} onChange={() => setDraftMajors((current) => checked ? current.filter((item) => item !== name) : [...current, name])} className="h-4 w-4 shrink-0 accent-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary" />
-                            <span>{name}</span>
+                            <span>{tr(name)}</span>
                           </label>
                         );
-                      }) : <p className="px-2.5 py-4 text-center text-sm text-on-surface-variant">No majors found</p>}
+                      }) : <p className="px-2.5 py-4 text-center text-sm text-on-surface-variant">{tr('No majors found')}</p>}
                     </div>
                   </div>
                 )}
@@ -454,7 +465,7 @@ function Header({
                     disabled={draftUniversities.length === 0 && draftMajors.length === 0}
                     className="rounded-lg px-3 py-2 text-sm font-semibold text-secondary transition-colors hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    Clear all
+                    {tr('Clear all')}
                   </button>
                   <button
                     type="button"
@@ -469,7 +480,7 @@ function Header({
                     }}
                     className="btn-primary !h-9 !px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
                   >
-                    Apply
+                    {tr('Apply')}
                   </button>
                 </div>
               </div>
@@ -493,7 +504,7 @@ function Header({
                 )
               }
             >
-              {item.label}
+              {t(item.key, item.label)}
               {item.to === '/inbox' && unreadMessages > 0 && (
                 <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-[11px] font-bold text-[#0051D5]">
                   {unreadMessages}
@@ -504,12 +515,13 @@ function Header({
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          <LanguageSwitcher />
           {signedIn && (
           <div className="relative">
             <button
               type="button"
               onClick={() => setMenuOpen((value) => !value)}
-              aria-label="Account menu"
+              aria-label={tr('Account menu')}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               className="group relative inline-flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-none"
@@ -525,7 +537,7 @@ function Header({
                   onClick={() => setMenuOpen(false)}
                   className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-surface-container-low"
                 >
-                  <Icon name="person" /> View profile
+                  <Icon name="person" /> {t('menu.viewProfile', 'View profile')}
                 </Link>
                 <button
                   type="button"
@@ -534,12 +546,12 @@ function Header({
                   onClick={() => {
                     const enabled = !messageSoundsEnabled;
                     setMessageSoundsEnabled(enabled);
-                    showToast(`Message sounds ${enabled ? 'enabled' : 'disabled'}`, enabled ? 'volume_up' : 'volume_off');
+                    showToast(tr('Message sounds {p0}', { p0: enabled ? 'enabled' : 'disabled' }), enabled ? 'volume_up' : 'volume_off');
                   }}
                   className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-surface-container-low"
                 >
                   <Icon name={messageSoundsEnabled ? 'volume_up' : 'volume_off'} />
-                  Message sound notifications {messageSoundsEnabled ? 'on' : 'off'}
+                  {messageSoundsEnabled ? tr('Message sound notifications on') : tr('Message sound notifications off')}
                 </button>
                 <button
                   type="button"
@@ -550,7 +562,7 @@ function Header({
                   }}
                   className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-surface-container-low"
                 >
-                  <Icon name="settings" /> Settings
+                  <Icon name="settings" /> {t('menu.settings', 'Settings')}
                 </button>
                 <button
                   type="button"
@@ -558,7 +570,7 @@ function Header({
                   onClick={() => void signOut()}
                   className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-error-container/50"
                 >
-                  <Icon name="logout" /> Sign out
+                  <Icon name="logout" /> {t('menu.signOut', 'Sign out')}
                 </button>
               </div>
             )}
@@ -568,7 +580,7 @@ function Header({
             <button
               type="button"
               className="relative rounded-full p-2 text-white hover:bg-white/15 hover:text-white active:text-white focus-visible:text-white"
-              aria-label={unreadNotifications ? `Notifications, ${unreadNotifications} unread` : 'Notifications'}
+              aria-label={unreadNotifications ? tr('Notifications, {p0} unread', { p0: unreadNotifications }) : tr('Notifications')}
               aria-haspopup="dialog"
               aria-expanded={notificationsOpen}
               onClick={() => setNotificationsOpen((open) => !open)}
@@ -583,7 +595,7 @@ function Header({
             {notificationsOpen && <NotificationsPanel onClose={() => setNotificationsOpen(false)} />}
           </div>
           {!signedIn && authChecked && (
-            <Link to="/auth" className="btn-primary !bg-white !text-[#0051D5] hover:!bg-white/90">Sign up / Log in</Link>
+            <Link to="/auth" className="btn-primary !bg-white !text-[#0051D5] hover:!bg-white/90">{t('menu.signUpLogIn', 'Sign up / Log in')}</Link>
           )}
         </div>
       </div>
@@ -593,14 +605,15 @@ function Header({
 }
 
 function MobileNav() {
+  const t = useT();
   const unread = useNotifications((s) => s.unreadMessageCount);
   const items = [
-    { to: '/', label: 'Feed', icon: 'dynamic_feed', end: true },
-    { to: '/colleges', label: 'Universities', icon: 'account_balance' },
-    { to: '/mentors', label: 'Mentors', icon: 'school' },
-    { to: '/compose', label: 'Ask community', icon: 'forum', primary: true },
-    { to: '/inbox', label: 'Messages', icon: 'mail' },
-    { to: '/connections', label: 'Make Connections', icon: 'person_add' },
+    { to: '/', key: 'nav.feed', get label() { return tr('Feed'); }, icon: 'dynamic_feed', end: true },
+    { to: '/colleges', key: 'nav.universities', get label() { return tr('Universities'); }, icon: 'account_balance' },
+    { to: '/mentors', key: 'nav.mentors', get label() { return tr('Mentors'); }, icon: 'school' },
+    { to: '/compose', key: 'nav.askCommunity', get label() { return tr('Ask community'); }, icon: 'forum', primary: true },
+    { to: '/inbox', key: 'nav.messages', get label() { return tr('Messages'); }, icon: 'mail' },
+    { to: '/connections', key: 'nav.connections', get label() { return tr('Make Connections'); }, icon: 'person_add' },
   ];
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-outline-variant/60 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
@@ -629,7 +642,7 @@ function MobileNav() {
                     </span>
                   )}
                 </span>
-                {item.label}
+                {t(item.key, item.label)}
               </>
             )}
           </NavLink>
@@ -640,6 +653,7 @@ function MobileNav() {
 }
 
 function Footer({ onAskMentor }: { onAskMentor: () => void }) {
+  const colleges = useColleges();
   const navigate = useNavigate();
   const location = useLocation();
   const openCollegeDirectories = () => {
@@ -654,8 +668,8 @@ function Footer({ onAskMentor }: { onAskMentor: () => void }) {
   const topUniversityNames = ['Baku Higher Oil School', 'ADA University', 'Baku State University', 'Azerbaijan Medical University']
     .map((name) => universities.find((university) => normalizeUniversity(university) === normalizeUniversity(name)) ?? name);
   const columns = [
-    { title: 'Network', links: ['Scholars Feed', 'College Directories', 'Verified Mentors', 'Academic Q&A'] },
-    { title: 'Top Universities', links: topUniversityNames },
+    { id: 'network', get title() { return tr('Network'); }, links: ['Scholars Feed', 'College Directories', 'Verified Mentors', 'Academic Q&A'] },
+    { id: 'top-universities', get title() { return tr('Top Universities'); }, links: topUniversityNames },
   ];
   return (
     <footer className="mt-16 border-t border-outline-variant/50 bg-white pb-20 lg:pb-0">
@@ -663,20 +677,19 @@ function Footer({ onAskMentor }: { onAskMentor: () => void }) {
         <div>
           <BrandMark size="text-xl" />
           <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">
-            The verified collegiate network connecting matriculated scholars, distinguished alumni, and prospective
-            university applicants across global academia.
+            {tr('The verified collegiate network connecting matriculated scholars, distinguished alumni, and prospective university applicants across global academia.')}
           </p>
           <span className="mt-4 inline-flex items-center gap-1 rounded bg-primary-container px-2 py-1 text-[11px] font-semibold text-tertiary-fixed">
-            <Icon name="verified_user" className="!text-[14px]" /> Identity Review Protocol
+            <Icon name="verified_user" className="!text-[14px]" /> {tr('Identity Review Protocol')}
           </span>
         </div>
         {columns.map((col) => (
-          <div key={col.title}>
+          <div key={col.id}>
             <h3 className="eyebrow">{col.title}</h3>
             <ul className="mt-3 space-y-2 text-sm text-on-surface-variant">
               {col.links.map((label) => (
                 <li key={label}>
-                  {col.title === 'Top Universities' ? (
+                  {col.id === 'top-universities' ? (
                     <Link
                       to={(() => {
                         const college = colleges.find((entry) =>
@@ -686,24 +699,24 @@ function Footer({ onAskMentor }: { onAskMentor: () => void }) {
                       })()}
                       className="transition-colors hover:text-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary"
                     >
-                      {label}
+                      {tr(label)}
                     </Link>
-                  ) : col.title === 'Network' ? (
+                  ) : col.id === 'network' ? (
                     label === 'Scholars Feed' ? (
                       <button type="button" onClick={() => navigate('/?postsFrom=student-scholar')} className="text-left transition-colors hover:text-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">
-                        {label}
+                        {tr(label)}
                       </button>
                     ) : label === 'College Directories' ? (
                       <button type="button" onClick={openCollegeDirectories} className="text-left transition-colors hover:text-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">
-                        {label}
+                        {tr(label)}
                       </button>
                     ) : label === 'Verified Mentors' ? (
                       <Link to="/mentors" className="transition-colors hover:text-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">
-                        {label}
+                        {tr(label)}
                       </Link>
                     ) : (
                       <button type="button" onClick={onAskMentor} className="text-left transition-colors hover:text-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary">
-                        {label}
+                        {tr(label)}
                       </button>
                     )
                   ) : label}
@@ -714,11 +727,11 @@ function Footer({ onAskMentor }: { onAskMentor: () => void }) {
         ))}
       </div>
       <div className="mx-auto flex max-w-content flex-wrap items-center justify-between gap-3 border-t border-outline-variant/40 px-4 py-5 text-xs text-on-surface-variant">
-        <span>© 2025 {BRAND} Inc. All rights reserved. Peer-to-peer collegiate governance standard.</span>
+        <span>{tr('© 2025 {p0} Inc. All rights reserved. Peer-to-peer collegiate governance standard.', { p0: BRAND })}</span>
         <span className="flex gap-5">
-          <span>Privacy</span>
-          <span>Terms of Research</span>
-          <span>Institutional API</span>
+          <span>{tr('Privacy')}</span>
+          <span>{tr('Terms of Research')}</span>
+          <span>{tr('Institutional API')}</span>
         </span>
       </div>
     </footer>
@@ -1048,7 +1061,7 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
       <section
         ref={dockRef}
         data-chat-dock={dockPosition ? 'floating' : 'docked'}
-        aria-label={`Conversation with ${otherUser}`}
+        aria-label={tr('Conversation with {p0}', { p0: otherUser })}
         onPointerDown={startDrag}
         onPointerMove={moveDrag}
         onPointerUp={stopDrag}
@@ -1071,9 +1084,9 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
           role={conversation.contactRole}
           messagePerson={messagePerson}
         />
-        {conversation.unread && <span className="h-2 w-2 shrink-0 rounded-full bg-error" aria-label="Unread" />}
+        {conversation.unread && <span className="h-2 w-2 shrink-0 rounded-full bg-error" aria-label={tr('Unread')} />}
         <button type="button" onClick={() => setMinimized(false)} className="flex items-center gap-2 text-xs text-on-surface-variant hover:text-secondary">
-          Conversation minimized<Icon name="chat" className="text-secondary" />
+          {tr('Conversation minimized')}<Icon name="chat" className="text-secondary" />
         </button>
       </section>
     );
@@ -1083,7 +1096,7 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
     <section
       ref={dockRef}
       data-chat-dock={dockPosition ? 'floating' : 'docked'}
-      aria-label={`Conversation with ${otherUser}`}
+      aria-label={tr('Conversation with {p0}', { p0: otherUser })}
       style={{
         width: dockSize.width,
         height: dockSize.height,
@@ -1093,7 +1106,7 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
     >
       <div
         role="separator"
-        aria-label="Resize chat height"
+        aria-label={tr('Resize chat height')}
         aria-orientation="horizontal"
         onPointerDown={(event) => startResize('top', event)}
         onPointerMove={moveResize}
@@ -1104,7 +1117,7 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
       />
       <div
         role="separator"
-        aria-label="Resize chat width"
+        aria-label={tr('Resize chat width')}
         aria-orientation="vertical"
         onPointerDown={(event) => startResize('left', event)}
         onPointerMove={moveResize}
@@ -1115,7 +1128,7 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
       />
       <div
         role="separator"
-        aria-label="Resize chat width and height"
+        aria-label={tr('Resize chat width and height')}
         aria-orientation="vertical"
         onPointerDown={(event) => startResize('corner', event)}
         onPointerMove={moveResize}
@@ -1155,7 +1168,7 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
               setMinimized(!minimized);
             }
           }}
-          aria-label={`Conversation with ${otherUser}. Click to ${minimized ? 'restore' : 'minimize'}.`}
+          aria-label={minimized ? tr('Conversation with {p0}. Click to restore.', { p0: otherUser }) : tr('Conversation with {p0}. Click to minimize.', { p0: otherUser })}
           className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
         >
           <UserAvatar
@@ -1185,8 +1198,8 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
             type="button"
             onClick={expandConversation}
             className="rounded-full p-2 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-            aria-label="Expand conversation to Messages"
-            title="Expand"
+            aria-label={tr('Expand conversation to Messages')}
+            title={tr('Expand')}
           >
             <Icon name="open_in_full" />
           </button>
@@ -1194,8 +1207,8 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
             type="button"
             onClick={() => setMinimized(true)}
             className="rounded-full p-2 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-            aria-label="Minimize chat"
-            title="Minimize"
+            aria-label={tr('Minimize chat')}
+            title={tr('Minimize')}
           >
             <Icon name="minimize" />
           </button>
@@ -1203,8 +1216,8 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
             type="button"
             onClick={() => setHidden(true)}
             className="rounded-full p-2 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-            aria-label="Close mini chat"
-            title="Close"
+            aria-label={tr('Close mini chat')}
+            title={tr('Close')}
           >
             <Icon name="close" />
           </button>
@@ -1213,13 +1226,13 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
           <Icon name="drag_indicator" className="!text-[18px]" />
         </span>
       </header>
-      <div role="log" aria-label="Conversation messages" aria-live="polite" className="flex-1 space-y-3 overflow-y-auto bg-surface p-3">
+      <div role="log" aria-label={tr('Conversation messages')} aria-live="polite" className="flex-1 space-y-3 overflow-y-auto bg-surface p-3">
         {conversation.messages.map((message, index) => {
           const firstInGroup = index === 0 || conversation.messages[index - 1].isMe !== message.isMe;
           const senderName = message.isMe ? displayName(user?.name, user?.email) : otherUser;
           const profileHref = message.isMe ? '/profile' : undefined;
           const role = message.isMe
-            ? user?.role === 'faculty' ? 'Faculty' : user?.role === 'scholar' ? 'Student' : 'Applicant'
+            ? user?.role === 'faculty' ? tr('Faculty') : user?.role === 'scholar' ? tr('Student') : tr('Applicant')
             : conversation.contactRole;
           return (
             <div key={`${conversation.id}-${index}`} className={`flex items-start gap-2 ${message.isMe ? 'flex-row-reverse' : 'justify-start'}`}>
@@ -1232,7 +1245,7 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
                   email={message.isMe ? user?.email : undefined}
                   profileHref={profileHref}
                   subtitle={message.isMe
-                    ? [user?.major, user?.university].filter(Boolean).join(' • ') || 'Academix community member'
+                    ? [user?.major, user?.university].filter(Boolean).join(' • ') || tr('Academix community member')
                     : conversation.fromMeta}
                   profileSubtitle={message.isMe ? undefined : conversation.contactProfileSubtitle}
                   role={role}
@@ -1256,7 +1269,7 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
       </div>
       <div className="relative border-t border-outline-variant/50 bg-white p-2.5">
           {emojiOpen && (
-            <div role="group" aria-label="Choose an emoji" className="absolute bottom-full left-2 right-2 mb-2 flex flex-wrap gap-1 rounded-xl border border-outline-variant/60 bg-white p-2 shadow-float">
+            <div role="group" aria-label={tr('Choose an emoji')} className="absolute bottom-full left-2 right-2 mb-2 flex flex-wrap gap-1 rounded-xl border border-outline-variant/60 bg-white p-2 shadow-float">
               {emojis.map((emoji) => (
                 <button
                   key={emoji}
@@ -1266,7 +1279,7 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
                     inputRef.current?.focus();
                   }}
                   className="rounded-lg p-1.5 text-lg transition hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary"
-                  aria-label={`Insert ${emoji}`}
+                  aria-label={tr('Insert {p0}', { p0: emoji })}
                 >
                   {emoji}
                 </button>
@@ -1277,7 +1290,7 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
             <button
               type="button"
               onClick={() => setEmojiOpen((open) => !open)}
-              aria-label="Insert emoji"
+              aria-label={tr('Insert emoji')}
               aria-expanded={emojiOpen}
               className="mb-1 rounded-full p-2 text-on-surface-variant transition hover:bg-surface-container-low hover:text-secondary"
             >
@@ -1294,11 +1307,11 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
                 }
               }}
               rows={1}
-              placeholder="Write a message…"
-              aria-label="Write a reply"
+              placeholder={tr('Write a message…')}
+              aria-label={tr('Write a reply')}
               className="input min-h-10 resize-none !rounded-2xl !px-3 !py-2 text-sm"
             />
-            <button type="submit" disabled={!draft.trim()} className="mb-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-white transition hover:bg-secondary/90 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`Send reply as ${displayName(user?.name, user?.email)}`}>
+            <button type="submit" disabled={!draft.trim()} className="mb-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-white transition hover:bg-secondary/90 disabled:cursor-not-allowed disabled:opacity-50" aria-label={tr('Send reply as {p0}', { p0: displayName(user?.name, user?.email) })}>
               <Icon name="send" className="!text-[18px]" />
             </button>
           </form>
@@ -1308,6 +1321,7 @@ function MiniChatDock({ onDockChange }: { onDockChange: () => void }) {
 }
 
 function CommunityLauncher() {
+  const t = useT();
   const { pathname } = useLocation();
   if (pathname.startsWith('/compose')) return null;
 
@@ -1318,7 +1332,7 @@ function CommunityLauncher() {
       className="fixed bottom-24 left-4 z-40 flex items-center gap-2 rounded-2xl bg-secondary px-4 py-3.5 font-semibold text-white shadow-float transition hover:bg-secondary/90 lg:bottom-8 lg:left-8"
     >
       <Icon name="forum" />
-      <span className="hidden sm:inline">Join the discussion</span>
+      <span className="hidden sm:inline">{t('feed.joinDiscussion', 'Join the discussion')}</span>
     </Link>
   );
 }
@@ -1341,13 +1355,13 @@ function AdvisorLauncher({
       id="ai-college-match-launcher"
       type="button"
       onClick={onOpen}
-      aria-label="AI College Match"
-      title="AI College Match"
+      aria-label={tr('AI College Match')}
+      title={tr('AI College Match')}
       style={position ? { left: position.left, top: position.top } : undefined}
       className={`fixed z-50 flex items-center justify-center gap-2 rounded-2xl bg-secondary px-4 py-3.5 font-semibold text-white shadow-float transition-[left,top] duration-150 hover:bg-secondary/90 ${position ? '' : 'bottom-[calc(96px_+_var(--chat-dock-height,0px)_+_var(--chat-dock-stack-gap,0px))] right-4 lg:bottom-[calc(32px_+_var(--chat-dock-height,0px)_+_var(--chat-dock-stack-gap,0px))] lg:right-8'}`}
     >
       <Icon name="smart_toy" />
-      <span className="hidden sm:inline">AI College Match</span>
+      <span className="hidden sm:inline">{tr('AI College Match')}</span>
       <span className="h-2.5 w-2.5 rounded-full bg-tertiary-fixed" />
     </button>
   );

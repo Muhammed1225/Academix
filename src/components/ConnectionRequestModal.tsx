@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 
 import { Icon, Modal } from './ui';
@@ -70,7 +71,7 @@ export default function ConnectionRequestModal({
       await sendConnectionRequest(personId, message);
       setSent(true);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Unable to send the connection request.');
+      setError(requestError instanceof Error ? requestError.message : tr('Unable to send the connection request.'));
     } finally {
       setSending(false);
     }
@@ -88,36 +89,36 @@ export default function ConnectionRequestModal({
     <Modal
       open={open}
       onClose={close}
-      label={`Add a note to your invitation to ${personName}`}
+      label={tr('Add a note to your invitation to {p0}', { p0: personName })}
       dialogRef={dialogRef}
       width="max-w-xl"
     >
       <div className="p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="font-headline text-xl font-semibold text-primary">Add a note to your invitation</h2>
-            {!sent && <p className="mt-1 text-sm text-on-surface-variant">A personal note can help {personName} recognize your request.</p>}
+            <h2 className="font-headline text-xl font-semibold text-primary">{tr('Add a note to your invitation')}</h2>
+            {!sent && <p className="mt-1 text-sm text-on-surface-variant">{tr('A personal note can help {p0} recognize your request.', { p0: personName })}</p>}
           </div>
-          <button type="button" onClick={close} disabled={sending} className="btn-ghost h-10 w-10 shrink-0 p-0" aria-label="Close dialog">
+          <button type="button" onClick={close} disabled={sending} className="btn-ghost h-10 w-10 shrink-0 p-0" aria-label={tr('Close dialog')}>
             <Icon name="close" />
           </button>
         </div>
         {sent ? (
           <div className="flex flex-col items-center py-8 text-center">
             <Icon name="check_circle" className="!text-5xl text-secondary" fill />
-            <p className="mt-3 text-lg font-semibold text-primary">Sent successfully</p>
-            <button ref={okButtonRef} type="button" onClick={close} className="btn-primary mt-6">OK</button>
+            <p className="mt-3 text-lg font-semibold text-primary">{tr('Sent successfully')}</p>
+            <button ref={okButtonRef} type="button" onClick={close} className="btn-primary mt-6">{tr('OK')}</button>
           </div>
         ) : (
           <>
-            <label htmlFor="connection-note" className="mt-5 block text-sm font-semibold text-primary">Note (optional)</label>
+            <label htmlFor="connection-note" className="mt-5 block text-sm font-semibold text-primary">{tr('Note (optional)')}</label>
             <textarea
               ref={textareaRef}
               id="connection-note"
               value={note}
               maxLength={NOTE_LIMIT}
               onChange={(event) => setNote(event.target.value)}
-              placeholder="Add a note (optional)"
+              placeholder={tr('Add a note (optional)')}
               rows={5}
               disabled={sending}
               className="mt-2 min-h-32 w-full resize-y rounded-xl border border-outline-variant bg-white px-3 py-2.5 text-sm text-on-surface outline-none transition placeholder:text-on-surface-variant/70 focus:border-secondary focus:ring-2 focus:ring-secondary/20 disabled:bg-surface-container-low"
@@ -126,10 +127,10 @@ export default function ConnectionRequestModal({
             <div id="connection-note-count" className="mt-1 text-right text-xs text-on-surface-variant">
               {note.length}/{NOTE_LIMIT}
             </div>
-            {error && <p role="alert" className="mt-3 rounded-lg bg-error-container px-3 py-2 text-sm text-on-error-container">Something went wrong. Please try again.</p>}
+            {error && <p role="alert" className="mt-3 rounded-lg bg-error-container px-3 py-2 text-sm text-on-error-container">{tr('Something went wrong. Please try again.')}</p>}
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button type="button" onClick={() => void send('')} disabled={sending} className="btn-outline">
-                {sending ? 'Sending...' : 'Send without a note'}
+                {sending ? tr('Sending...') : tr('Send without a note')}
               </button>
               <button
                 type="button"
@@ -137,7 +138,7 @@ export default function ConnectionRequestModal({
                 disabled={sending || !note.trim()}
                 className="btn-primary"
               >
-                <Icon name="send" /> Send
+                <Icon name="send" /> {tr('Send')}
               </button>
             </div>
           </>

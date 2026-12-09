@@ -1,11 +1,13 @@
+import { tr } from '../i18n';
+
 export function displayName(name?: string | null, email?: string | null) {
   const candidate = name?.trim();
-  if (!candidate || candidate.includes('@')) return 'Academix member';
+  if (!candidate || candidate.includes('@')) return tr('Academix member');
 
   const emailLocalPart = email?.split('@')[0]?.replace(/[._+-]/g, '').toLocaleLowerCase();
   const normalizedCandidate = candidate.replace(/[\s._+-]/g, '').toLocaleLowerCase();
-  if (emailLocalPart && normalizedCandidate === emailLocalPart) return 'Academix member';
-  if (!/\s/.test(candidate) && /[a-z]\d{2,}$/i.test(candidate)) return 'Academix member';
+  if (emailLocalPart && normalizedCandidate === emailLocalPart) return tr('Academix member');
+  if (!/\s/.test(candidate) && /[a-z]\d{2,}$/i.test(candidate)) return tr('Academix member');
 
   return candidate;
 }

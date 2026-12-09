@@ -1,6 +1,5 @@
-import { colleges } from './mock';
 import { universityOptionId } from './educationOptions';
-import type { Post } from './types';
+import type { College, Post } from './types';
 
 type AnsweringUser = {
   id: string;
@@ -9,10 +8,11 @@ type AnsweringUser = {
   universityId?: string;
 } | null;
 
-export function canAnswerQuestion(user: AnsweringUser, question: Post) {
+/** Students, alumni and faculty of a question's university may answer it, except the person who asked. */
+export function canAnswerQuestion(user: AnsweringUser, question: Post, colleges: College[]) {
   if (!user || question.postType !== 'question' ||
     (user.role !== 'scholar' && user.role !== 'faculty') ||
-    (question.authorUserId ?? question.author.id) === user.id ||
+    question.mine || (question.authorUserId ?? question.author.id) === user.id ||
     !question.universityId) return false;
 
   const college = colleges.find((item) => item.id === question.universityId);

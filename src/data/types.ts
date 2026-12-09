@@ -44,6 +44,8 @@ export interface Post {
   postType?: PostType;
   parentPostId?: string;
   timeAgo: string;
+  /** ISO time the post was published (API posts). */
+  publishedAt?: string;
   title?: string;
   body: string;
   channelId: string;
@@ -52,6 +54,8 @@ export interface Post {
   attachment?: { fileName: string; meta: string };
   image?: { fileName: string; src: string };
   video?: { fileName: string; src: string };
+  /** The signed-in member wrote this post (set by the API). */
+  mine?: boolean;
   votes: number;
   likes: number;
   dislikes: number;
@@ -60,6 +64,8 @@ export interface Post {
   comments: Comment[];
   bookmarked: boolean;
   tabs: FeedTab[];
+  /** Set by the API when the author has a mentor profile. */
+  authorIsMentor?: boolean;
   /** Doğrulanmamış iddialar için topluluk denetim notu. */
 }
 
@@ -73,7 +79,7 @@ export interface Channel {
 export interface Event {
   id: string;
   photos: string[];
-  filterMetadata: EventFilterMetadata;
+  filterMetadata?: EventFilterMetadata;
   time: string;
   location: string;
   format: string;
@@ -83,6 +89,8 @@ export interface Event {
   description: string;
   host: string;
   attending?: number;
+  /** True when the signed-in member has already applied. */
+  applied?: boolean;
 }
 
 export interface Stat {
@@ -96,6 +104,10 @@ export interface Stat {
 export type ConnectionRole = 'prospective' | 'scholar' | 'faculty';
 
 export interface OfferedCourse {
+  id?: number;
+  /** Whether the signed-in user applied, and for which slot. */
+  enrolled?: boolean;
+  mySlot?: string;
   title: string;
   description: string;
   availableSlots: string[];
