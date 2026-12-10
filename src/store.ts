@@ -97,6 +97,7 @@ export interface AuthenticatedUser extends UserProfile {
 
 interface AppState {
   posts: Post[];
+  savedPosts: Post[];
   postsLoaded: boolean;
   conversations: Conversation[];
   mentorQuestions: { question: string; mentorId: string; createdAt: string }[];
@@ -113,6 +114,7 @@ interface AppState {
   messageSoundsEnabled: boolean;
 
   loadFeed: () => Promise<void>;
+  loadSavedPosts: () => Promise<void>;
   loadConversations: () => Promise<void>;
   loadConversation: (conversationId: string) => Promise<void>;
   vote: (postId: string, direction: 1 | -1) => void;
@@ -166,6 +168,7 @@ const playMessageNotification = () => {
 const signedOutState = {
   user: null,
   conversations: [],
+  savedPosts: [],
   savedColleges: [],
   mentorQuestions: [],
   miniChatConversationId: null,
@@ -176,6 +179,7 @@ const signedOutState = {
 /** Feed, inbox and saved items come from the Spring API; changes are shown at once and then synced. */
 export const useApp = create<AppState>((set, get) => ({
   posts: [],
+  savedPosts: [],
   postsLoaded: false,
   conversations: [],
   mentorQuestions: [],
@@ -199,6 +203,12 @@ export const useApp = create<AppState>((set, get) => ({
       set({ postsLoaded: true });
       get().showToast(errorMessage(reason, t('errors.feed', 'Unable to load the feed.')), 'error');
     }
+  },
+
+  loadSavedPosts: async () => {
+    const userId = get().user?.id;
+    const page = await fetchFeed({ bookmarked: true });
+    if (get().user?.id === userId) set({ savedPosts: page.items });
   },
 
   loadConversations: async () => {
@@ -257,14 +267,43 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   toggleBookmark: (postId) => {
-    if (!get().user) {
+    const user = get().user;
+    if (!user) {
       set({ authOpen: true });
       return;
     }
-    set((s) => ({ posts: updatePost(s.posts, postId, (p) => ({ ...p, bookmarked: !p.bookmarked })) }));
+    const userId = user.id;
+    const currentPost = get().posts.find((post) => post.id === postId)
+      ?? get().savedPosts.find((post) => post.id === postId);
+    const wasBookmarked = currentPost?.bookmarked ?? false;
+    set((s) => ({
+      posts: updatePost(s.posts, postId, (post) => ({ ...post, bookmarked: !post.bookmarked })),
+      savedPosts: wasBookmarked
+        ? s.savedPosts.filter((post) => post.id !== postId)
+        : currentPost
+          ? [{ ...currentPost, bookmarked: true }, ...s.savedPosts.filter((post) => post.id !== postId)]
+          : s.savedPosts,
+    }));
     toggleBookmarkRequest(postId)
-      .then((post) => set((s) => ({ posts: updatePost(s.posts, postId, (p) => ({ ...p, bookmarked: post.bookmarked })) })))
-      .catch((reason) => get().showToast(errorMessage(reason, t('errors.bookmark', 'Unable to update saved posts.')), 'error'));
+      .then((post) => {
+        if (get().user?.id !== userId) return;
+        set((s) => ({
+          posts: updatePost(s.posts, postId, (item) => ({ ...post, comments: item.comments })),
+          savedPosts: post.bookmarked
+            ? [{ ...post, comments: currentPost?.comments ?? post.comments }, ...s.savedPosts.filter((item) => item.id !== postId)]
+            : s.savedPosts.filter((item) => item.id !== postId),
+        }));
+      })
+      .catch((reason) => {
+        if (get().user?.id !== userId) return;
+        set((s) => ({
+          posts: updatePost(s.posts, postId, (post) => ({ ...post, bookmarked: wasBookmarked })),
+          savedPosts: wasBookmarked && currentPost
+            ? [currentPost, ...s.savedPosts.filter((post) => post.id !== postId)]
+            : s.savedPosts.filter((post) => post.id !== postId),
+        }));
+        get().showToast(errorMessage(reason, t('errors.bookmark', 'Unable to update saved posts.')), 'error');
+      });
   },
 
   addComment: (postId, text) => {

@@ -27,6 +27,25 @@ interface I18nState {
 const storageKey = 'academix.culture';
 export const defaultCulture = 'az-az';
 
+const localTranslations: Record<string, Record<string, string>> = {
+  'az-az': {
+    'menu.savedPosts': 'Saxlanılan postlar',
+    'savedPosts.title': 'Saxlanılan postlar',
+    'savedPosts.description': 'Sonra baxmaq üçün yadda saxladığınız paylaşımlar.',
+    'savedPosts.loading': 'Saxlanılan paylaşımlar yüklənir…',
+    'savedPosts.loadError': 'Saxlanılan paylaşımları yükləmək mümkün olmadı.',
+    'savedPosts.tryAgain': 'Yenidən cəhd et',
+    'savedPosts.emptyTitle': 'Hələ saxlanılan paylaşım yoxdur',
+    'savedPosts.emptyDescription': 'Burada görmək üçün lentdəki paylaşımları yadda saxlayın.',
+  },
+};
+
+function localTranslation(culture: string, key: string) {
+  const normalizedCulture = culture.toLowerCase();
+  return localTranslations[normalizedCulture]?.[key]
+    ?? localTranslations[normalizedCulture.split('-')[0]]?.[key];
+}
+
 function storedCulture() {
   try {
     return window.localStorage.getItem(storageKey) ?? defaultCulture;
@@ -75,7 +94,10 @@ export const useI18n = create<I18nState>((set, get) => ({
     }
   },
 
-  t: (key, fallback, params) => format(get().resources[key] || fallback || key, params),
+  t: (key, fallback, params) => format(
+    get().resources[key] || localTranslation(get().culture, key) || fallback || key,
+    params,
+  ),
 }));
 
 /**
@@ -133,8 +155,12 @@ export function resourceKey(text: string) {
 /** React hook: re-renders when the language changes. */
 export function useT() {
   const resources = useI18n((state) => state.resources);
+  const culture = useI18n((state) => state.culture);
   return useCallback(
-    (key: string, fallback?: string, params?: Params) => format(resources[key] || fallback || key, params),
-    [resources],
+    (key: string, fallback?: string, params?: Params) => format(
+      resources[key] || localTranslation(culture, key) || fallback || key,
+      params,
+    ),
+    [culture, resources],
   );
 }

@@ -25,6 +25,7 @@ import MentorsPage from './pages/MentorsPage';
 import SubscriptionPage from './pages/SubscriptionPage';
 import CheckoutPage from './pages/CheckoutPage';
 import EventsPage from './pages/EventsPage';
+import SavedPostsPage from './pages/SavedPostsPage';
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -98,6 +99,7 @@ export default function App() {
           <Route path="mentors/:mentorId" element={<MentorProfilePage />} />
           <Route path="people/:personId" element={<PersonProfilePage />} />
           <Route path="profile" element={<OwnProfilePage />} />
+          <Route path="saved-posts" element={<SavedPostsPage />} />
           <Route path="change-role" element={<RoleChangePage />} />
           <Route path="profile/university-joined" element={<UniversityJoinedPage />} />
           <Route path="inbox" element={<InboxPage />} />

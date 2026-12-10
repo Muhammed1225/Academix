@@ -539,6 +539,14 @@ function Header({
                 >
                   <Icon name="person" /> {t('menu.viewProfile', 'View profile')}
                 </Link>
+                <Link
+                  to="/saved-posts"
+                  role="menuitem"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-surface-container-low"
+                >
+                  <Icon name="bookmark" /> {t('menu.savedPosts', 'Saved posts')}
+                </Link>
                 <button
                   type="button"
                   role="menuitemcheckbox"
