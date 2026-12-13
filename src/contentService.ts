@@ -1,4 +1,5 @@
 import { api, timeAgo } from './api';
+import { loadPostAttachmentMetadata } from './attachmentStorage';
 import type { Conversation, GroupMember, Person, Post } from './data/types';
 
 /* ---------- API shapes (Spring backend) ---------- */
@@ -29,6 +30,8 @@ export interface ApiPost {
   attachment?: Post['attachment'];
   image?: Post['image'];
   video?: Post['video'];
+  poll?: Post['poll'];
+  courseLink?: Post['courseLink'];
   votes: number;
   likes: number;
   dislikes: number;
@@ -89,6 +92,11 @@ interface ApiConversation {
 /* ---------- mapping to the frontend types ---------- */
 
 export function toPost(post: ApiPost): Post {
+  const stored = loadPostAttachmentMetadata(post.id) as {
+    attachment?: Post['attachment'];
+    poll?: Post['poll'];
+    courseLink?: Post['courseLink'];
+  } | undefined;
   return {
     id: post.id,
     author: post.author,
@@ -103,6 +111,11 @@ export function toPost(post: ApiPost): Post {
     ...(post.attachment ? { attachment: post.attachment } : {}),
     ...(post.image ? { image: post.image } : {}),
     ...(post.video ? { video: post.video } : {}),
+    ...(stored?.attachment ? { attachment: stored.attachment } : {}),
+    ...(stored?.poll ? { poll: stored.poll } : {}),
+    ...(stored?.courseLink ? { courseLink: stored.courseLink } : {}),
+      ...(post.poll ? { poll: post.poll } : {}),
+      ...(post.courseLink ? { courseLink: post.courseLink } : {}),
     postType: post.postType ?? 'normal',
     ...(post.parentPostId ? { parentPostId: post.parentPostId } : {}),
     ...(post.authorUserId ? { authorUserId: post.authorUserId } : {}),
@@ -192,6 +205,9 @@ export interface PostInput {
   anonymous?: boolean;
   image?: Post['image'];
   video?: Post['video'];
+  attachment?: Post['attachment'];
+  poll?: Post['poll'];
+  courseLink?: Post['courseLink'];
   postType?: Post['postType'];
   parentPostId?: string;
   universityId?: string;

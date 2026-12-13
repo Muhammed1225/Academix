@@ -16,21 +16,22 @@ const MAX = 4000;
 const MIN_BODY = 40;
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const MAX_VIDEO_SIZE = 20 * 1024 * 1024;
+const MAX_PDF_SIZE = 10 * 1024 * 1024;
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const videoTypes = ['video/mp4', 'video/webm'];
 const emojis = ['😀', '😂', '😊', '😍', '🥳', '🤔', '👏', '🙌', '👍', '❤️', '🎓', '📚', '🧠', '💡', '🔬', '✨', '✅', '🎉', '🙏', '🚀'];
-
-const attachmentTypes = [
-  { icon: 'picture_as_pdf', get label() { return tr('PDF Dossier'); } },
-  { icon: 'poll', get label() { return tr('Student Poll'); } },
-  { icon: 'link', get label() { return tr('Course Link'); } },
-];
 
 function nextLocalMinute() {
   const date = new Date();
   date.setSeconds(0, 0);
   date.setMinutes(date.getMinutes() + 1);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function postAuthorCredential(user: { university?: string; graduationYear?: number; verificationStatus: 'pending' | 'unverified' | 'verified' | 'rejected' } | null) {
@@ -131,6 +132,7 @@ export default function ComposePage() {
   }, [answerIntent, answerQuestionId, loadedQuestion]);
   const bodyRef = useRef<HTMLDivElement>(null);
   const mediaInputRef = useRef<HTMLInputElement>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
   const editorSelectionRef = useRef<Range | null>(null);
 
   const [title, setTitle] = useState('');
@@ -148,9 +150,23 @@ export default function ComposePage() {
   const [partnershipCompetition, setPartnershipCompetition] = useState('');
   const [draftPartnershipCompetition, setDraftPartnershipCompetition] = useState('');
   const [partnershipModalOpen, setPartnershipModalOpen] = useState(false);
-  const [attachments, setAttachments] = useState<string[]>([]);
   const [image, setImage] = useState<{ fileName: string; src: string } | null>(null);
   const [video, setVideo] = useState<{ fileName: string; src: string } | null>(null);
+  const [mediaUploading, setMediaUploading] = useState(false);
+  const [pdf, setPdf] = useState<{ fileName: string; size: number; blob: Blob } | null>(null);
+  const [pdfProgress, setPdfProgress] = useState(0);
+  const [pdfUploading, setPdfUploading] = useState(false);
+  const [pollOpen, setPollOpen] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptions, setPollOptions] = useState(['', '']);
+  const [pollDuration, setPollDuration] = useState(24);
+  const [pollError, setPollError] = useState('');
+  const [poll, setPoll] = useState<{ question: string; options: string[]; durationHours: number; votes: number[]; voters: string[] } | null>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [courseUrl, setCourseUrl] = useState('');
+  const [courseTitle, setCourseTitle] = useState('');
+  const [linkError, setLinkError] = useState('');
+  const [courseLink, setCourseLink] = useState<{ url: string; title?: string } | null>(null);
   const [mediaError, setMediaError] = useState('');
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -166,7 +182,7 @@ export default function ComposePage() {
   const askingAffiliatedStudents = intent === 'question' && Boolean(university);
   const postType: PostType = answerIntent ? 'answer' : askingAffiliatedStudents ? 'question' : 'normal';
 
-  const dirty = Boolean(title || bodyText || attachments.length || image || video || scheduledFor || partnershipCompetition);
+  const dirty = Boolean(title || bodyText || image || video || pdf || poll || courseLink || scheduledFor || partnershipCompetition);
   const error =
     title.trim().length < 8 ? tr('Add a descriptive title (8+ characters)') : bodyText.trim().length < MIN_BODY ? tr('Write at least {p0} characters', { p0: MIN_BODY }) : null;
 
@@ -329,6 +345,10 @@ export default function ComposePage() {
       anonymous,
       image: image ?? undefined,
       video: video ?? undefined,
+      attachment: pdf ? { fileName: pdf.fileName, meta: formatFileSize(pdf.size), size: pdf.size, type: 'pdf' } : undefined,
+      pdfBlob: pdf?.blob,
+      poll: poll ?? undefined,
+      courseLink: courseLink ?? undefined,
       universityId: university?.id,
       replyVisibility: replyVisibilityValue,
       ...(draft ? { draft: true } : scheduledFor ? { scheduledFor: new Date(scheduledFor).toISOString() } : {}),
@@ -351,12 +371,14 @@ export default function ComposePage() {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = '';
     if (!file) return;
+    setMediaUploading(true);
     const isImage = imageTypes.includes(file.type);
     const isVideo = videoTypes.includes(file.type);
     if (!isImage && !isVideo) {
       setImage(null);
       setVideo(null);
       setMediaError(tr('Choose a JPG, PNG, WebP, GIF, MP4, or WebM file.'));
+      setMediaUploading(false);
       return;
     }
     const maxSize = isImage ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE;
@@ -364,6 +386,7 @@ export default function ComposePage() {
       setImage(null);
       setVideo(null);
       setMediaError(isImage ? tr('Choose a picture no larger than 5 MB.') : tr('Choose a video no larger than 20 MB.'));
+      setMediaUploading(false);
       return;
     }
     try {
@@ -375,7 +398,42 @@ export default function ComposePage() {
       setImage(null);
       setVideo(null);
       setMediaError(tr('Unable to read this file. Please try another one.'));
+    } finally {
+      setMediaUploading(false);
     }
+  };
+
+  const selectPdf = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      setMediaError(tr('Choose a PDF file.'));
+      return;
+    }
+    if (file.size > MAX_PDF_SIZE) {
+      setMediaError(tr('Choose a PDF no larger than 10 MB.'));
+      return;
+    }
+    setMediaUploading(false);
+    setPdfUploading(true);
+    setPdfProgress(0);
+    const reader = new FileReader();
+    reader.onprogress = (progress) => {
+      if (progress.lengthComputable) setPdfProgress(Math.round((progress.loaded / progress.total) * 100));
+    };
+    reader.onerror = () => {
+      setPdf(null);
+      setPdfUploading(false);
+      setMediaError(tr('Unable to upload this PDF. Please try another file.'));
+    };
+    reader.onload = () => {
+      setPdf({ fileName: file.name, size: file.size, blob: file });
+      setPdfProgress(100);
+      setPdfUploading(false);
+      setMediaError('');
+    };
+    reader.readAsArrayBuffer(file);
   };
 
   const authorName = anonymous ? tr('Anonymous Scholar') : user ? displayName(user.name, user.email) : tr('Sign in to post');
@@ -564,16 +622,35 @@ export default function ComposePage() {
               >
                 <Icon name="perm_media" className="!text-[17px]" /> {tr('Add Picture/Video')}
               </button>
-              {attachmentTypes.map((a) => (
-                <button
-                  key={a.label}
-                  type="button"
-                  onClick={() => setAttachments((list) => [...list, a.label])}
-                  className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs font-semibold text-secondary hover:bg-white"
-                >
-                  <Icon name={a.icon} className="!text-[17px]" /> {a.label}
-                </button>
-              ))}
+              <input
+                ref={pdfInputRef}
+                type="file"
+                accept="application/pdf,.pdf"
+                onChange={selectPdf}
+                className="sr-only"
+                aria-label={tr('Choose a PDF file')}
+              />
+              <button
+                type="button"
+                onClick={() => pdfInputRef.current?.click()}
+                className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs font-semibold text-secondary hover:bg-white"
+              >
+                <Icon name="picture_as_pdf" className="!text-[17px]" /> {tr('PDF Dossier')}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setPollError(''); setPollOpen(true); }}
+                className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs font-semibold text-secondary hover:bg-white"
+              >
+                <Icon name="poll" className="!text-[17px]" /> {tr('Student Poll')}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setLinkError(''); setLinkOpen(true); }}
+                className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs font-semibold text-secondary hover:bg-white"
+              >
+                <Icon name="link" className="!text-[17px]" /> {tr('Course Link')}
+              </button>
             </div>
             {emojiOpen && (
               <div role="group" aria-label={tr('Choose an emoji')} className="flex flex-wrap gap-1 border-b border-outline-variant/50 bg-white px-3 py-2">
@@ -611,16 +688,50 @@ export default function ComposePage() {
             </span>
           </div>
 
-          {attachments.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {attachments.map((a, i) => (
-                <span key={`${a}-${i}`} className="chip bg-secondary-fixed text-on-secondary-fixed">
-                  {a}
-                  <button type="button" onClick={() => setAttachments((list) => list.filter((_, j) => j !== i))} aria-label={tr('Remove {p0}', { p0: a })}>
-                    <Icon name="close" className="!text-[15px]" />
-                  </button>
+          {pdf && (
+            <div className="rounded-xl border border-outline-variant/60 p-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary-fixed text-secondary">
+                  <Icon name="picture_as_pdf" />
                 </span>
-              ))}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{pdf.fileName}</p>
+                  <p className="text-xs text-on-surface-variant">{formatFileSize(pdf.size)}</p>
+                  {pdfUploading && <p className="mt-1 text-xs font-medium text-secondary">{tr('Uploading')} {pdfProgress}%</p>}
+                </div>
+                <button type="button" onClick={() => { setPdf(null); setPdfProgress(0); setPdfUploading(false); }} className="btn-ghost !h-8 !px-2 text-error" aria-label={tr('Remove {p0}', { p0: pdf.fileName })}>
+                  <Icon name="close" /> {tr('Remove')}
+                </button>
+              </div>
+              {pdfUploading && <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-container"><div className="h-full rounded-full bg-secondary transition-all" style={{ width: `${pdfProgress}%` }} /></div>}
+            </div>
+          )}
+
+          {poll && (
+            <div className="rounded-xl border border-outline-variant/60 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-secondary">{tr('Student Poll')}</p>
+                  <p className="mt-1 font-semibold text-primary">{poll.question}</p>
+                  <p className="mt-1 text-xs text-on-surface-variant">{poll.options.join(' · ')}</p>
+                </div>
+                <button type="button" onClick={() => setPoll(null)} className="btn-ghost !h-8 shrink-0 !px-2 text-error" aria-label={tr('Remove poll')}>
+                  <Icon name="close" /> {tr('Remove')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {courseLink && (
+            <div className="flex items-center gap-3 rounded-xl border border-outline-variant/60 p-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary-fixed text-secondary"><Icon name="link" /></span>
+              <a href={courseLink.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 text-sm font-semibold text-secondary hover:underline">
+                <span className="block truncate">{courseLink.title || courseLink.url}</span>
+                {courseLink.title && <span className="block truncate text-xs font-normal text-on-surface-variant">{courseLink.url}</span>}
+              </a>
+              <button type="button" onClick={() => setCourseLink(null)} className="btn-ghost !h-8 shrink-0 !px-2 text-error" aria-label={tr('Remove course link')}>
+                <Icon name="close" /> {tr('Remove')}
+              </button>
             </div>
           )}
 
@@ -658,10 +769,10 @@ export default function ComposePage() {
               <Icon name="schedule" /> {scheduledFor ? tr('Edit Schedule') : tr('Schedule')}
             </button>
             <div className="flex-1" />
-            <button type="button" disabled={!dirty || Boolean(error) || saving} onClick={() => void save(true)} className="btn-outline">
+            <button type="button" disabled={!dirty || Boolean(error) || saving || mediaUploading || pdfUploading} onClick={() => void save(true)} className="btn-outline">
               {tr('Save as Private Draft')}
             </button>
-            <button type="button" disabled={Boolean(error) || Boolean(answerPermissionError) || saving} onClick={submit} className="btn-primary">
+            <button type="button" disabled={Boolean(error) || Boolean(answerPermissionError) || saving || mediaUploading || pdfUploading} onClick={submit} className="btn-primary">
               <Icon name="send" /> {answerIntent ? tr('Publish Answer') : askingAffiliatedStudents ? tr('Publish Question') : tr('Publish Dispatch')}
             </button>
           </div>
@@ -715,6 +826,108 @@ export default function ComposePage() {
             <button type="button" onClick={() => setScheduleOpen(false)} className="btn-outline">{t('compose.cancel', 'Cancel')}</button>
             <button type="button" onClick={saveSchedule} className="btn-primary">
               <Icon name="schedule" /> {tr('Save Schedule')}
+            </button>
+          </div>
+        </div>
+      </Modal>
+      <Modal open={pollOpen} onClose={() => setPollOpen(false)} label={tr('Create student poll')} width="max-w-lg">
+        <div className="space-y-4 p-6">
+          <div>
+            <h2 className="font-headline text-xl font-semibold text-primary">{tr('Create student poll')}</h2>
+            <p className="mt-1 text-sm text-on-surface-variant">{tr('Ask a question and let students choose an option.')}</p>
+          </div>
+          <label className="block text-sm font-semibold">
+            {tr('Poll question')}
+            <input value={pollQuestion} onChange={(event) => { setPollQuestion(event.target.value); setPollError(''); }} className="input mt-1.5" placeholder={tr('Enter a question')} />
+          </label>
+          <div className="space-y-2">
+            {pollOptions.map((option, index) => (
+              <div key={index} className="flex items-center gap-2">
+                <input
+                  value={option}
+                  onChange={(event) => setPollOptions((current) => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))}
+                  className="input"
+                  placeholder={tr('Option {p0}', { p0: index + 1 })}
+                  aria-label={tr('Option {p0}', { p0: index + 1 })}
+                />
+                {pollOptions.length > 2 && (
+                  <button type="button" onClick={() => setPollOptions((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="btn-ghost shrink-0 !px-2 text-error" aria-label={tr('Remove option {p0}', { p0: index + 1 })}>
+                    <Icon name="close" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {pollOptions.length < 6 && (
+            <button type="button" onClick={() => setPollOptions((current) => [...current, ''])} className="btn-ghost !px-2">
+              <Icon name="add" /> {tr('Add option')}
+            </button>
+          )}
+          <label className="block text-sm font-semibold">
+            {tr('Poll duration')}
+            <select value={pollDuration} onChange={(event) => setPollDuration(Number(event.target.value))} className="input mt-1.5">
+              <option value={24}>{tr('24 hours')}</option>
+              <option value={72}>{tr('3 days')}</option>
+              <option value={168}>{tr('7 days')}</option>
+              <option value={720}>{tr('30 days')}</option>
+            </select>
+          </label>
+          {pollError && <p role="alert" className="text-sm font-medium text-error">{pollError}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setPollOpen(false)} className="btn-outline">{tr('Cancel')}</button>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => {
+                const options = pollOptions.map((option) => option.trim()).filter(Boolean);
+                if (!pollQuestion.trim()) {
+                  setPollError(tr('Enter a poll question.'));
+                  return;
+                }
+                if (options.length < 2) {
+                  setPollError(tr('Add at least two poll options.'));
+                  return;
+                }
+                setPoll({ question: pollQuestion.trim(), options, durationHours: pollDuration, votes: options.map(() => 0), voters: [] });
+                setPollOpen(false);
+              }}
+            >
+              {tr('Add poll')}
+            </button>
+          </div>
+        </div>
+      </Modal>
+      <Modal open={linkOpen} onClose={() => setLinkOpen(false)} label={tr('Add course link')} width="max-w-md">
+        <div className="space-y-4 p-6">
+          <div>
+            <h2 className="font-headline text-xl font-semibold text-primary">{tr('Add course link')}</h2>
+          </div>
+          <label className="block text-sm font-semibold">
+            {tr('URL')}
+            <input value={courseUrl} onChange={(event) => { setCourseUrl(event.target.value); setLinkError(''); }} type="url" className="input mt-1.5" placeholder="https://example.com/course" />
+          </label>
+          <label className="block text-sm font-semibold">
+            {tr('Optional title')}
+            <input value={courseTitle} onChange={(event) => setCourseTitle(event.target.value)} className="input mt-1.5" placeholder={tr('Course title')} />
+          </label>
+          {linkError && <p role="alert" className="text-sm font-medium text-error">{linkError}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setLinkOpen(false)} className="btn-outline">{tr('Cancel')}</button>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => {
+                try {
+                  const parsed = new URL(courseUrl.trim());
+                  if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error();
+                  setCourseLink({ url: parsed.toString(), ...(courseTitle.trim() ? { title: courseTitle.trim() } : {}) });
+                  setLinkOpen(false);
+                } catch {
+                  setLinkError(tr('Enter a valid http or https URL.'));
+                }
+              }}
+            >
+              {tr('Add link')}
             </button>
           </div>
         </div>

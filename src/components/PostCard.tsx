@@ -1,5 +1,5 @@
 import { useT, tr } from '../i18n';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useColleges } from '../catalogStore';
@@ -12,6 +12,7 @@ import UserAvatar from './UserAvatar';
 import { canUseProfileFrames } from '../data/profileFrames';
 import { canAnswerQuestion } from '../data/postTypes';
 import { universityNameForId } from '../data/educationOptions';
+import { loadPdfBlob, loadPostAttachmentMetadata, savePostAttachmentMetadata } from '../attachmentStorage';
 
 export default function PostCard({ post, interactive = true }: { post: Post; interactive?: boolean }) {
   const t = useT();
@@ -23,8 +24,29 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
   const parentPost = useApp((s) => post.parentPostId ? s.posts.find((item) => item.id === post.parentPostId) : undefined);
   const [threadOpen, setThreadOpen] = useState(false);
   const [draft, setDraft] = useState('');
+  const [pdfUrl, setPdfUrl] = useState('');
+  const [pollVotes, setPollVotes] = useState(post.poll?.votes ?? []);
+  const [pollVoted, setPollVoted] = useState(() => Boolean(user?.id && post.poll?.voters?.includes(user.id)));
   const colleges = useColleges();
   const university = colleges.find((college) => college.id === post.universityId);
+
+  useEffect(() => {
+    if (post.attachment?.type !== 'pdf') {
+      setPdfUrl('');
+      return undefined;
+    }
+    let active = true;
+    let objectUrl = '';
+    void loadPdfBlob(post.id).then((blob) => {
+      if (!active || !blob) return;
+      objectUrl = URL.createObjectURL(blob);
+      setPdfUrl(objectUrl);
+    }).catch(() => undefined);
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [post.id, post.attachment?.type]);
 
   const latest = post.comments[post.comments.length - 1];
   const visibleComments = threadOpen ? post.comments : latest ? [latest] : [];
@@ -38,6 +60,18 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
     addComment(post.id, draft.trim());
     setDraft('');
     setThreadOpen(true);
+  };
+
+  const voteInPoll = (optionIndex: number) => {
+    if (!post.poll || pollVoted || !user) return;
+    const nextVotes = pollVotes.map((count, index) => index === optionIndex ? count + 1 : count);
+    const nextVoters = [...(post.poll.voters ?? []), user.id];
+    const nextPoll = { ...post.poll, votes: nextVotes, voters: nextVoters };
+    setPollVotes(nextVotes);
+    setPollVoted(true);
+    post.poll = nextPoll;
+    const stored = loadPostAttachmentMetadata(post.id) as Record<string, unknown> | undefined;
+    savePostAttachmentMetadata(post.id, { ...(stored ?? {}), poll: nextPoll });
   };
 
   const authorHeader = (
@@ -123,9 +157,12 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
         )}
 
         {post.attachment && (
-          <button
-            type="button"
-            onClick={() => showToast(tr('Opening {p0}', { p0: post.attachment!.fileName }), 'description')}
+          <a
+            href={post.attachment.type === 'pdf' && pdfUrl ? pdfUrl : post.attachment.src}
+            download={post.attachment.type === 'pdf' ? post.attachment.fileName : undefined}
+            target={post.attachment.type === 'pdf' ? '_blank' : undefined}
+            rel={post.attachment.type === 'pdf' ? 'noopener noreferrer' : undefined}
+            onClick={() => post.attachment!.type !== 'pdf' && showToast(tr('Opening {p0}', { p0: post.attachment!.fileName }), 'description')}
             className="mt-4 flex w-full items-center gap-3 rounded-lg bg-surface-container-low px-3 py-3 text-left hover:bg-surface-container"
           >
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-white">
@@ -135,8 +172,46 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
               <span className="block truncate text-sm font-semibold">{post.attachment.fileName}</span>
               <span className="block text-xs text-on-surface-variant">{post.attachment.meta}</span>
             </span>
-            <span className="rounded-md bg-white px-3 py-1 text-xs font-semibold text-secondary">{t('post.view', 'View')}</span>
-          </button>
+            <span className="rounded-md bg-white px-3 py-1 text-xs font-semibold text-secondary">{post.attachment.type === 'pdf' ? tr('Download') : t('post.view', 'View')}</span>
+          </a>
+        )}
+
+        {post.courseLink && (
+          <a href={post.courseLink.url} target="_blank" rel="noopener noreferrer" className="mt-4 flex items-center gap-3 rounded-lg border border-outline-variant/60 bg-surface-container-low px-3 py-3 hover:bg-surface-container">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-secondary"><Icon name="link" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-secondary">{post.courseLink.title || post.courseLink.url}</span>
+              {post.courseLink.title && <span className="block truncate text-xs text-on-surface-variant">{post.courseLink.url}</span>}
+            </span>
+            <Icon name="open_in_new" className="shrink-0 text-on-surface-variant" />
+          </a>
+        )}
+
+        {post.poll && (
+          <div className="mt-4 rounded-xl border border-outline-variant/60 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-secondary">{tr('Student Poll')}</p>
+            <p className="mt-1 font-semibold text-primary">{post.poll.question}</p>
+            <div className="mt-3 space-y-2">
+              {post.poll.options.map((option, index) => {
+                const total = pollVotes.reduce((sum, count) => sum + count, 0);
+                const percent = total ? Math.round(((pollVotes[index] ?? 0) / total) * 100) : 0;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    disabled={pollVoted}
+                    onClick={() => voteInPoll(index)}
+                    className="relative flex w-full items-center justify-between overflow-hidden rounded-lg border border-outline-variant/60 px-3 py-2 text-left text-sm disabled:cursor-default"
+                  >
+                    {pollVoted && <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-secondary-fixed" style={{ width: `${percent}%` }} />}
+                    <span className="relative">{option}</span>
+                    {pollVoted && <span className="relative text-xs font-semibold text-secondary">{percent}%</span>}
+                  </button>
+                );
+              })}
+            </div>
+            {pollVoted && <p className="mt-2 text-xs text-on-surface-variant">{tr('Your vote has been recorded.')}</p>}
+          </div>
         )}
       </div>
 

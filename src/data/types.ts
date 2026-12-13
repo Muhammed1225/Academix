@@ -51,9 +51,11 @@ export interface Post {
   channelId: string;
   universityId?: string;
   partnershipCompetition?: string;
-  attachment?: { fileName: string; meta: string };
+  attachment?: { fileName: string; meta: string; src?: string; size?: number; type?: 'pdf' };
   image?: { fileName: string; src: string };
   video?: { fileName: string; src: string };
+  poll?: { question: string; options: string[]; durationHours: number; votes: number[]; voters: string[] };
+  courseLink?: { url: string; title?: string };
   /** The signed-in member wrote this post (set by the API). */
   mine?: boolean;
   votes: number;

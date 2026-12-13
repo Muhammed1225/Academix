@@ -23,6 +23,7 @@ import {
   type PostInput,
 } from './contentService';
 import type { SocialNetworks } from './components/SocialNetworks';
+import { savePdfBlob, savePostAttachmentMetadata } from './attachmentStorage';
 
 interface Toast {
   id: number;
@@ -120,7 +121,7 @@ interface AppState {
   vote: (postId: string, direction: 1 | -1) => void;
   toggleBookmark: (postId: string) => void;
   addComment: (postId: string, text: string) => void;
-  publish: (input: { title: string; body: string; forum: string; anonymous: boolean; image?: Post['image']; video?: Post['video']; universityId?: string; partnershipCompetition?: string }
+  publish: (input: { title: string; body: string; forum: string; anonymous: boolean; image?: Post['image']; video?: Post['video']; attachment?: Post['attachment']; poll?: Post['poll']; courseLink?: Post['courseLink']; pdfBlob?: Blob; universityId?: string; partnershipCompetition?: string }
     & Pick<PostInput, 'postType' | 'parentPostId' | 'replyVisibility' | 'draft' | 'scheduledFor'>) => Promise<boolean>;
   createGroup: (input: { name: string; bio: string; picture?: string; members: GroupMember[] }) => string | null;
   saveMentorQuestion: (input: { question: string; mentorId: string }) => Promise<boolean>;
@@ -325,7 +326,21 @@ export const useApp = create<AppState>((set, get) => ({
     }
     try {
       const post = await createPost(input);
-      if (post.status === 'published') set((s) => ({ posts: [toPost(post), ...s.posts] }));
+      const mappedPost = toPost(post);
+      if (input.attachment || input.poll || input.courseLink) {
+        savePostAttachmentMetadata(post.id, {
+          ...(input.attachment ? { attachment: input.attachment } : {}),
+          ...(input.poll ? { poll: input.poll } : {}),
+          ...(input.courseLink ? { courseLink: input.courseLink } : {}),
+        });
+        if (input.attachment?.type === 'pdf' && input.pdfBlob) {
+          await savePdfBlob(post.id, input.pdfBlob);
+        }
+      }
+      if (input.attachment) mappedPost.attachment = input.attachment;
+      if (input.poll) mappedPost.poll = input.poll;
+      if (input.courseLink) mappedPost.courseLink = input.courseLink;
+      if (post.status === 'published') set((s) => ({ posts: [mappedPost, ...s.posts] }));
       return true;
     } catch (reason) {
       get().showToast(errorMessage(reason, t('errors.publish', 'Unable to publish your post.')), 'error');
