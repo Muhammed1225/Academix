@@ -33,6 +33,21 @@ function nextLocalMinute() {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
+function postAuthorCredential(user: { university?: string; graduationYear?: number; verificationStatus: 'pending' | 'unverified' | 'verified' | 'rejected' } | null) {
+  if (!user) return '';
+
+  const credentialParts: string[] = [];
+  const university = user.university?.trim();
+  if (university) credentialParts.push(tr(university));
+
+  if (Number.isFinite(user.graduationYear) && user.graduationYear) {
+    credentialParts.push(`'${String(user.graduationYear).slice(-2)}`);
+  }
+
+  if (user.verificationStatus === 'verified') credentialParts.push(tr('Verified'));
+  return credentialParts.join(' ');
+}
+
 function hasTextInFormat(editor: HTMLElement, tags: string[]) {
   const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
   let node = walker.nextNode();
@@ -364,6 +379,7 @@ export default function ComposePage() {
   };
 
   const authorName = anonymous ? tr('Anonymous Scholar') : user ? displayName(user.name, user.email) : tr('Sign in to post');
+  const authorCredential = postAuthorCredential(user);
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -395,10 +411,16 @@ export default function ComposePage() {
             <Avatar src={anonymous ? undefined : user?.photo || undefined} name={anonymous ? '?' : authorName} size={44} profileFrame={anonymous || !canUseProfileFrames(user) ? undefined : user?.profileFrame} />
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{authorName}</div>
-              <div className="flex items-center gap-1 text-xs text-on-surface-variant">
-                <Icon name="school" className="!text-[14px]" />
-                {anonymous ? tr('Identity hidden • credential still verified') : tr("Carnegie Mellon '25 (SCS Verified)")}
-              </div>
+              {(anonymous || authorCredential) && (
+                <div className="flex items-center gap-1 text-xs text-on-surface-variant">
+                  <Icon name="school" className="!text-[14px]" />
+                  {anonymous
+                    ? user?.verificationStatus === 'verified'
+                      ? tr('Identity hidden • Verified')
+                      : tr('Identity hidden')
+                    : authorCredential}
+                </div>
+              )}
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
               <span>{t('compose.postAnonymously', 'Post Anonymously')}</span>

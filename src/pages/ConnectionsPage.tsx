@@ -660,8 +660,10 @@ export default function ConnectionsPage() {
                     : 'border-outline-variant text-on-surface-variant hover:bg-surface-container-low',
                 )}
               >
-                <span aria-hidden="true">{interestEmojis[interest] ?? defaultInterestEmoji}</span>
-                {tr(interest)}
+                <span className="inline-flex max-w-full items-center justify-center gap-[7px]">
+                  <span aria-hidden="true" className="shrink-0 leading-none">{interestEmojis[interest] ?? defaultInterestEmoji}</span>
+                  <span className="min-w-0 w-fit max-w-full text-center [text-wrap:balance]">{tr(interest)}</span>
+                </span>
               </button>
             );
           })}

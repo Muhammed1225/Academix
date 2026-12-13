@@ -802,8 +802,10 @@ function ProfileEditor({ user, onClose }: { user: AuthenticatedUser; onClose: ()
                           onClick={() => toggleInterest(interest)}
                           className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${selected ? 'bg-secondary-fixed text-secondary' : 'text-on-surface hover:bg-surface-container-low'}`}
                         >
-                          <span aria-hidden="true">{interestEmojis[interest] ?? defaultInterestEmoji}</span>
-                          <span className="flex-1">{tr(interest)}</span>
+                          <span className="flex min-w-0 flex-1 items-center justify-center gap-[7px]">
+                            <span aria-hidden="true" className="shrink-0 leading-none">{interestEmojis[interest] ?? defaultInterestEmoji}</span>
+                            <span className="min-w-0 w-fit max-w-full text-center [text-wrap:balance]">{tr(interest)}</span>
+                          </span>
                           {selected && <Icon name="check" className="!text-sm" />}
                         </button>
                       </li>
