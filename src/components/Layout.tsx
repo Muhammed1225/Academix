@@ -1644,7 +1644,7 @@ export default function Layout() {
         selectedMajors={selectedMajors}
         setSelectedMajors={setSelectedMajors}
       />
-      <main className="mx-auto max-w-content px-4 pb-24 pt-24 lg:pb-8">
+      <main className="mx-auto max-w-content px-4 pb-32 pt-24 lg:pb-24">
         <Outlet context={feedSearchContext} />
       </main>
       <Footer onAskMentor={() => setAskMentorOpen(true)} />

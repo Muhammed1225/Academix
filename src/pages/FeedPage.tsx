@@ -245,7 +245,7 @@ export default function FeedPage() {
   return (
     <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]">
       <aside className="hidden space-y-4 lg:block">
-        <div className="sticky top-24 space-y-4">
+        <div className="space-y-4">
           <ProfileSummary />
           <div className="rounded-xl bg-surface-container-low p-4">
             <p className="text-sm font-bold uppercase tracking-wide text-primary">{t('feed.credentialProtocol', 'Credential Protocol')}</p>
@@ -532,7 +532,7 @@ export default function FeedPage() {
       </section>
 
       <aside className="hidden xl:block">
-        <div className="sticky top-24 space-y-4">
+        <div className="space-y-4">
           <UpcomingEventsPanel />
         </div>
       </aside>
