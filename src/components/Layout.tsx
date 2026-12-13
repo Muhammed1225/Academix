@@ -15,6 +15,7 @@ import NotificationsPanel from './NotificationsPanel';
 import UserAvatar from './UserAvatar';
 import { BrandMark, Icon, Tag, cx } from './ui';
 import AskMentorModal from './AskMentorModal';
+import SignInPrompt from './SignInPrompt';
 import FilterButton from './FilterButton';
 import SettingsModal from './SettingsModal';
 import LanguageSwitcher from './LanguageSwitcher';
@@ -1651,6 +1652,7 @@ export default function Layout() {
       <CommunityLauncher />
       <FloatingActionLayer />
       <ToastHost />
+      <SignInPrompt />
       {askMentorOpen && <AskMentorModal onClose={() => setAskMentorOpen(false)} />}
     </div>
   );

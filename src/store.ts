@@ -319,6 +319,10 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   publish: async (input) => {
+    if (!get().user) {
+      set({ authOpen: true });
+      return false;
+    }
     try {
       const post = await createPost(input);
       if (post.status === 'published') set((s) => ({ posts: [toPost(post), ...s.posts] }));
@@ -392,6 +396,10 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   saveMentorQuestion: async (input) => {
+    if (!get().user) {
+      set({ authOpen: true });
+      return false;
+    }
     try {
       await api(`/api/mentors/${encodeURIComponent(input.mentorId)}/questions`, { method: 'POST', body: { question: input.question } });
       set((state) => ({ mentorQuestions: [...state.mentorQuestions, { ...input, createdAt: new Date().toISOString() }] }));

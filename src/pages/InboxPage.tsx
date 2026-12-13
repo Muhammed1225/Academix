@@ -629,6 +629,7 @@ export default function InboxPage() {
   const activeId = conversationId ?? miniChatConversationId;
   const active = conversations.find((t) => t.id === activeId);
   const conversationCount = conversations.length;
+  const user = useApp((s) => s.user);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [groupInfoConversationId, setGroupInfoConversationId] = useState<string | null>(null);
   const groupInfoConversation = conversations.find((conversation) => conversation.id === groupInfoConversationId && conversation.category === 'Group');
@@ -666,7 +667,7 @@ export default function InboxPage() {
             <h1 className="font-headline text-3xl font-semibold text-primary">{t('inbox.messages', 'Messages')}</h1>
             <p className="mt-1 text-on-surface-variant">{t('inbox.yourMessagesAndGroupConversations', 'Your messages and group conversations.')}</p>
           </div>
-          <button type="button" onClick={() => setCreateGroupOpen(true)} className="btn-outline">
+          <button type="button" onClick={() => (user ? setCreateGroupOpen(true) : useApp.getState().setAuthOpen(true))} className="btn-outline">
             <Icon name="group_add" /> {tr('Create a group')}
           </button>
         </div>
