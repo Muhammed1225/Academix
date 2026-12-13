@@ -37,6 +37,45 @@ const localTranslations: Record<string, Record<string, string>> = {
     'savedPosts.tryAgain': 'Yenidən cəhd et',
     'savedPosts.emptyTitle': 'Hələ saxlanılan paylaşım yoxdur',
     'savedPosts.emptyDescription': 'Burada görmək üçün lentdəki paylaşımları yadda saxlayın.',
+    'Upcoming Events': 'Tədbirlər və könüllülüklər',
+    'View all': 'Hamısına bax',
+    'No upcoming events right now.': 'Hal-hazırda yaxınlaşan tədbir və könüllülük yoxdur.',
+    'Most popular upcoming events': 'Ən populyar yaxınlaşan tədbirlər və könüllülüklər',
+    'Loading events…': 'Tədbirlər və könüllülüklər yüklənir…',
+    'All events': 'Bütün tədbirlər və könüllülüklər',
+    'Similar events': 'Oxşar tədbirlər və könüllülüklər',
+    'Discover events': 'Tədbir və könüllülükləri kəşf et',
+    'Browse events': 'Tədbirlər',
+    'Explore upcoming AMAs, hackathons, and community events.': 'Qarşıdakı görüşlər, xakatonlar və icma tədbirləri ilə tanış olun.',
+    'Explore upcoming volunteer opportunities.': 'Qarşıdakı könüllülüklər ilə tanış olun.',
+    'Filter events': 'Tədbirləri və könüllülükləri süzgəcdən keçir',
+    'Showing {p0} of {p1} available events': '{p1} mövcud tədbirdən {p0} göstərilir',
+    'No events match these filters': 'Bu süzgəclərə uyğun tədbir və könüllülük tapılmadı',
+    'Open {p0} event details': '{p0} tədbiri və könüllülüyü haqqında məlumatı aç',
+    'Popular upcoming event': 'Populyar yaxınlaşan tədbir və könüllülük',
+    'Previous featured event': 'Əvvəlki seçilmiş tədbir və könüllülük',
+    'Next featured event': 'Növbəti seçilmiş tədbir və könüllülük',
+    'View event: {p0}': 'Tədbirə və könüllülüyə bax: {p0}',
+    '{p0} event photo {p1}': '{p0} tədbiri və könüllülüyü şəkil {p1}',
+    'Previous event photo': 'Əvvəlki tədbir və könüllülük şəkli',
+    'Next event photo': 'Növbəti tədbir və könüllülük şəkli',
+    'Application submitted for {p0}': '{p0} üzrə müraciət göndərildi',
+    'Photos for {p0}': '{p0} üçün şəkillər',
+    'Submit an application': 'Tədbir və ya könüllülük üçün müraciət',
+    'Join this event': 'Bu tədbirə və könüllülüyə qoşul',
+    'Tell the event host a little about yourself and why you would like to attend.': 'Tədbirin və könüllülüyün təşkilatçısına özünüz haqqında və niyə iştirak etmək istədiyinizi qısaca bildirin.',
+    'Sign in to submit an application for this event.': 'Bu tədbir və könüllülük üçün müraciət göndərmək üçün hesabınıza daxil olun.',
+    'Event not found': 'Tədbir və ya könüllülük tapılmadı',
+    'This event may no longer be available.': 'Bu tədbir və ya könüllülük artıq mövcud olmaya bilər.',
+    'Event details': 'Tədbir və könüllülük təfərrüatları',
+    'Networking Events': 'Şəbəkələşmə tədbirləri',
+    'Events & Conferences': 'Tədbirlər, könüllülüklər və konfranslar',
+    'Find teammates for a competition or team event.': 'Müsabiqə, komanda tədbiri və ya könüllülük üçün komanda yoldaşı tapın.',
+    'Choose the competition or team event you want to assemble a team for.': 'Komanda yaratmaq istədiyiniz müsabiqəni, komanda tədbirini və ya könüllülüyü seçin.',
+    'Competition or event': 'Müsabiqə, tədbir və ya könüllülük',
+    'Select a competition or event': 'Müsabiqə, tədbir və ya könüllülük seçin',
+    'Are there upcoming events for applicants?': 'Abituriyentlər üçün qarşıdakı tədbirlər və könüllülüklər varmı?',
+    '👋 Hello! I am the Academix AI advisor. Ask me about universities, majors, admission scores, mentors or events — I answer from Academix data.': '👋 Salam! Mən Academix AI məsləhətçiyəm. Universitetlər, ixtisaslar, qəbul balı, mentorlar və ya tədbirlər və könüllülüklər haqqında soruşa bilərsiniz; cavabları Academix məlumatlarından verirəm.',
   },
 };
 
@@ -95,7 +134,7 @@ export const useI18n = create<I18nState>((set, get) => ({
   },
 
   t: (key, fallback, params) => format(
-    get().resources[key] || localTranslation(get().culture, key) || fallback || key,
+    localTranslation(get().culture, key) || get().resources[key] || fallback || key,
     params,
   ),
 }));
@@ -105,7 +144,13 @@ export const useI18n = create<I18nState>((set, get) => ({
  * Safe outside React components; the app re-mounts its pages when the language changes.
  */
 export function tr(text: string, params?: Params) {
-  return format(useI18n.getState().resources[resourceKey(text)] || text, params);
+  const state = useI18n.getState();
+  return format(
+    localTranslation(state.culture, resourceKey(text))
+      || state.resources[resourceKey(text)]
+      || text,
+    params,
+  );
 }
 
 /**
@@ -158,7 +203,7 @@ export function useT() {
   const culture = useI18n((state) => state.culture);
   return useCallback(
     (key: string, fallback?: string, params?: Params) => format(
-      resources[key] || localTranslation(culture, key) || fallback || key,
+      localTranslation(culture, key) || resources[key] || fallback || key,
       params,
     ),
     [culture, resources],

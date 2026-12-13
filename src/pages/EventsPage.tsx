@@ -61,6 +61,47 @@ const initialEventFilters: EventFilters = {
   benefits: [],
 };
 
+type ActivityTab = 'events' | 'volunteer';
+
+const volunteerExamples: Event[] = [
+  {
+    id: 'volunteer-green-baku',
+    photos: ['/images/bhos-campus.jpg'],
+    time: '20 dekabr, 10:00',
+    location: 'Dendrologiya Parkı',
+    format: 'Üz-üzə',
+    entryRequirements: 'Qeydiyyat tələb olunur',
+    tag: 'Könüllülük',
+    title: 'Yaşıl Bakı kampaniyası',
+    description: 'Bakıdakı yaşıl ərazilərin təmizliyi və abadlaşdırılması kampaniyasına qoşulun.',
+    host: 'Ekologiya Könüllüləri',
+  },
+  {
+    id: 'volunteer-peer-mentor',
+    photos: ['/images/campus_cmu.jpg'],
+    time: '22 dekabr, 18:00',
+    location: 'Onlayn',
+    format: 'Onlayn',
+    entryRequirements: 'Qeydiyyat tələb olunur',
+    tag: 'Könüllülük',
+    title: 'Abituriyentlərə peer mentorluq',
+    description: 'Abituriyentlərə universitet seçimi və qəbul prosesində könüllü mentor dəstəyi göstərin.',
+    host: 'Academix Könüllü Komandası',
+  },
+  {
+    id: 'volunteer-library',
+    photos: ['/images/campus_gates_center.jpg'],
+    time: '27 dekabr, 12:00',
+    location: 'Mərkəzi Kitabxana',
+    format: 'Üz-üzə',
+    entryRequirements: 'Qeydiyyat tələb olunur',
+    tag: 'Könüllülük',
+    title: 'Uşaq kitabxanasına könüllü dəstək',
+    description: 'Uşaqlar üçün kitab seçimi, təşkil etmə və oxuma fəaliyyətlərinə könüllü dəstək verin.',
+    host: 'Gələcək Nəsil Fondu',
+  },
+];
+
 function CheckboxFilter<Option extends string>({
   title,
   options,
@@ -467,6 +508,7 @@ export default function EventsPage() {
   const loaded = useCatalog((state) => state.loaded) && events.length > 0;
   const event = eventId ? events.find((item) => item.id === eventId) : undefined;
 
+  const [activeTab, setActiveTab] = useState<ActivityTab>('events');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<EventFilters>(initialEventFilters);
   const filteredEvents = useMemo(() => filterEvents(events, filters), [events, filters]);
@@ -596,26 +638,60 @@ export default function EventsPage() {
           </Link>
           <div className="min-w-0">
             <p className="eyebrow text-secondary">{tr('Discover events')}</p>
-            <h1 id="events-heading" className="mt-1 font-headline text-2xl font-semibold text-primary sm:text-3xl">{tr('Browse events')}</h1>
-            <p className="mt-1 text-sm text-on-surface-variant">{tr('Explore upcoming AMAs, hackathons, and community events.')}</p>
+            <h1 id="events-heading" className="mt-1 font-headline text-2xl font-semibold text-primary sm:text-3xl">
+              {activeTab === 'events' ? tr('Browse events') : 'Könüllülüklər'}
+            </h1>
+            <p className="mt-1 text-sm text-on-surface-variant">
+              {activeTab === 'events'
+                ? tr('Explore upcoming AMAs, hackathons, and community events.')
+                : tr('Explore upcoming volunteer opportunities.')}
+            </p>
           </div>
         </div>
+        {activeTab === 'events' && (
+          <button
+            type="button"
+            aria-expanded={filtersOpen}
+            aria-controls="event-filters-panel"
+            onClick={() => setFiltersOpen((open) => !open)}
+            className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-outline-variant bg-white px-3 py-2 text-sm font-medium text-primary shadow-sm transition hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary"
+          >
+            <Icon name="tune" className="!text-[18px] text-on-surface-variant" />
+            <span>{tr('Filter')}</span>
+            {activeFilterCount > 0 && (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-secondary-container px-1 text-[11px] text-primary">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        )}
+      </div>
+      <div className="mb-5 inline-flex rounded-full border border-outline-variant bg-white p-1" role="tablist" aria-label="Tədbirlər və könüllülüklər">
         <button
           type="button"
-          aria-expanded={filtersOpen}
-          aria-controls="event-filters-panel"
-          onClick={() => setFiltersOpen((open) => !open)}
-          className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-outline-variant bg-white px-3 py-2 text-sm font-medium text-primary shadow-sm transition hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary"
+          role="tab"
+          aria-selected={activeTab === 'events'}
+          onClick={() => setActiveTab('events')}
+          className={`rounded-full px-4 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary ${
+            activeTab === 'events' ? 'bg-secondary text-white' : 'text-primary hover:bg-surface-container-low'
+          }`}
         >
-          <Icon name="tune" className="!text-[18px] text-on-surface-variant" />
-          <span>{tr('Filter')}</span>
-          {activeFilterCount > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-secondary-container px-1 text-[11px] text-primary">
-              {activeFilterCount}
-            </span>
-          )}
+          Tədbirlər
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'volunteer'}
+          onClick={() => setActiveTab('volunteer')}
+          className={`rounded-full px-4 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary ${
+            activeTab === 'volunteer' ? 'bg-secondary text-white' : 'text-primary hover:bg-surface-container-low'
+          }`}
+        >
+          Könüllülüklər
         </button>
       </div>
+      {activeTab === 'events' ? (
+      <>
       <section
         id="event-filters-panel"
         hidden={!filtersOpen}
@@ -724,6 +800,44 @@ export default function EventsPage() {
             {tr('Clear filters')}
           </button>
         </div>
+      )}
+      </>
+      ) : (
+        <section aria-label="Könüllülük elanları">
+          <p className="mt-1 text-xs font-medium text-on-surface-variant" aria-live="polite">
+            {volunteerExamples.length} könüllülük göstərilir
+          </p>
+          <div className="mt-4">
+            <PopularEventsCarousel eventList={volunteerExamples} />
+          </div>
+          <div className="mt-5 grid auto-rows-fr items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {volunteerExamples.map((volunteer) => (
+              <article key={volunteer.id} className="card flex h-full min-h-[498px] flex-col overflow-hidden text-left">
+                <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-primary-container via-secondary/80 to-[#86c7ce]">
+                  <div aria-hidden="true" className="absolute -right-8 -top-12 h-48 w-48 rounded-full border-[20px] border-white/15" />
+                  <div aria-hidden="true" className="absolute bottom-0 left-0 right-0 h-1/2 bg-gradient-to-t from-primary/60 to-transparent" />
+                  <Icon name="volunteer_activism" className="absolute bottom-4 left-5 !text-5xl text-white/90" />
+                  <span className="absolute right-3 top-3 rounded-full bg-primary/80 px-3 py-1 text-xs font-semibold text-white">{volunteer.tag}</span>
+                </div>
+                <div className="flex flex-1 flex-col p-4">
+                  <h2 className="font-headline text-lg font-semibold leading-normal text-primary sm:text-xl">{volunteer.title}</h2>
+                  <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">{volunteer.description}</p>
+                  <p className="mt-3 text-xs font-medium text-secondary">{volunteer.host}</p>
+                  <div className="mt-auto grid min-h-12 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 border-t border-outline-variant/50 pt-3">
+                    <span className="flex min-w-0 items-center gap-1.5 text-xs leading-normal text-on-surface-variant">
+                      <Icon name="schedule" className="shrink-0 !text-[16px] text-secondary" />
+                      <span className="line-clamp-2">{volunteer.time}</span>
+                    </span>
+                    <span className="flex min-w-0 items-center justify-end gap-1.5 text-right text-xs leading-normal text-on-surface-variant">
+                      <Icon name="location_on" className="shrink-0 !text-[16px] text-secondary" />
+                      <span className="line-clamp-2">{volunteer.location}</span>
+                    </span>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
       )}
     </section>
   );

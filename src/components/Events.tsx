@@ -169,6 +169,29 @@ export function EventListingCard({ event }: { event: Event }) {
 
 export function UpcomingEventsPanel() {
   const events = useEvents();
+  const volunteerAnnouncements = [
+    {
+      id: 'volunteer-green-baku',
+      title: 'Yaşıl Bakı kampaniyası',
+      host: 'Ekologiya Könüllüləri',
+      time: '20 dekabr, 10:00',
+      location: 'Dendrologiya Parkı',
+    },
+    {
+      id: 'volunteer-peer-mentor',
+      title: 'Abituriyentlərə peer mentorluq',
+      host: 'Academix Könüllü Komandası',
+      time: '22 dekabr, 18:00',
+      location: 'Onlayn',
+    },
+    {
+      id: 'volunteer-library',
+      title: 'Uşaq kitabxanasına könüllü dəstək',
+      host: 'Gələcək Nəsil Fondu',
+      time: '27 dekabr, 12:00',
+      location: 'Mərkəzi Kitabxana',
+    },
+  ];
   return (
     <section className="card p-5" aria-labelledby="upcoming-events-heading">
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -184,6 +207,29 @@ export function UpcomingEventsPanel() {
       <div className="space-y-3">
         {events.length === 0 && <p className="text-sm text-on-surface-variant">{tr('No upcoming events right now.')}</p>}
         {events.slice(0, 2).map((event) => <EventCard key={event.id} event={event} />)}
+      </div>
+      <div className="mt-5 border-t border-outline-variant/60 pt-4">
+        <h3 className="mb-3 font-headline text-base font-semibold text-primary">Könüllülük elanları</h3>
+        <div className="space-y-3">
+          {volunteerAnnouncements.map((announcement) => (
+            <Link
+              key={announcement.id}
+              to="/events"
+              className="block rounded-xl border border-secondary-fixed bg-surface-container-low p-4 transition hover:border-secondary hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-semibold text-secondary">{announcement.time}</span>
+                <Tag tone="neutral">Könüllülük</Tag>
+              </div>
+              <div className="mt-2 font-semibold text-primary">{announcement.title}</div>
+              <div className="mt-1 text-xs text-on-surface-variant">{announcement.host}</div>
+              <div className="mt-3 flex items-center gap-1.5 text-xs font-medium text-secondary">
+                <Icon name="location_on" className="!text-[16px]" />
+                {announcement.location}
+              </div>
+            </Link>
+          ))}
+        </div>
       </div>
     </section>
   );
