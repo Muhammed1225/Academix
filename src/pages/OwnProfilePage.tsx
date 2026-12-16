@@ -3,6 +3,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type Fo
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 
 import PostCard from '../components/PostCard';
+import AchievementSection from '../components/AchievementSection';
+import EducationSection from '../components/EducationSection';
+import ExperienceSection from '../components/ExperienceSection';
+import VolunteeringSection from '../components/VolunteeringSection';
 import RichText, { sanitizeRichText } from '../components/RichText';
 import { Avatar, Icon, Tag, VerificationBadge } from '../components/ui';
 import SearchableSelect from '../components/SearchableSelect';
@@ -1169,7 +1173,6 @@ export default function OwnProfilePage() {
   const userDisplayName = displayName(user.name, user.email);
 
   const verification = user.verificationStatus === 'verified' ? 'gold' : user.role === 'prospective' ? 'prospective' : 'unverified';
-
   return (
     <>
       <div className="mx-auto grid max-w-5xl items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
@@ -1353,6 +1356,10 @@ export default function OwnProfilePage() {
               )}
             </div>
           </section>
+          <ExperienceSection ownerId={user.id} canEdit />
+          <EducationSection ownerId={user.id} canEdit />
+          <AchievementSection ownerId={user.id} canEdit />
+          <VolunteeringSection ownerId={user.id} canEdit />
         </div>
 
         <aside className="space-y-5">

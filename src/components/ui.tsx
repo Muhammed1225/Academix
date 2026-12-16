@@ -163,11 +163,12 @@ export function MetricTile({ value, label, dark }: { value: string; label: strin
   );
 }
 
-export function Chip({ active, onClick, children }: { active?: boolean; onClick?: () => void; children: ReactNode }) {
+export function Chip({ active, onClick, children, ariaPressed }: { active?: boolean; onClick?: () => void; children: ReactNode; ariaPressed?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={ariaPressed}
       className={cx(
         'chip whitespace-nowrap',
         active ? 'bg-secondary text-white' : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container',

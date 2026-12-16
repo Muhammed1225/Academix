@@ -3,8 +3,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 
 import ConnectionRequestModal from '../components/ConnectionRequestModal';
+import AchievementSection from '../components/AchievementSection';
+import EducationSection from '../components/EducationSection';
+import ExperienceSection from '../components/ExperienceSection';
 import PostCard from '../components/PostCard';
 import { SocialNetworksProfileControl } from '../components/SocialNetworks';
+import VolunteeringSection from '../components/VolunteeringSection';
 import { Avatar, Icon, Tag, VerificationBadge } from '../components/ui';
 import { getPublicPerson, searchPeople, type PeoplePerson } from '../peopleService';
 import { fetchFeed } from '../contentService';
@@ -212,6 +216,10 @@ export default function PersonProfilePage() {
             )}
           </div>
         </section>
+        <ExperienceSection ownerId={person.id} canEdit={currentUser?.id === person.id} />
+        <EducationSection ownerId={person.id} canEdit={currentUser?.id === person.id} />
+        <AchievementSection ownerId={person.id} canEdit={currentUser?.id === person.id} />
+        <VolunteeringSection ownerId={person.id} canEdit={currentUser?.id === person.id} />
       </div>
 
       <aside className="space-y-5">
