@@ -1,12 +1,13 @@
 import { useT, tr, trParts } from '../i18n';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { Avatar, Icon, MetricTile } from '../components/ui';
 import UniversityAdmissionCalculator from '../components/UniversityAdmissionCalculator';
 import { isAdmissionPredictionRequest } from '../data/admission';
 import { useColleges } from '../catalogStore';
 import { universities } from '../data/educationOptions';
+import { universityByName } from '../data/universitiesCatalog';
 import type { College, Post } from '../data/types';
 import { useApp } from '../store';
 
@@ -20,10 +21,11 @@ function postAgeInHours(post: Post) {
 }
 
 function collegeForUniversity(colleges: College[], university: string) {
-  const normalizedName = normalizeName(university);
+  const catalogEntry = universityByName(university);
+  if (!catalogEntry) return undefined;
   return colleges.find((college) =>
-    [college.name, college.shortName, 'Azerbaijan Medical University', 'Azərbaycan Tibb Universiteti', 'ATU']
-      .some((name) => normalizeName(name) === normalizedName),
+    (college.slug ?? college.id) === catalogEntry.slug
+    || college.id === catalogEntry.id,
   );
 }
 
@@ -36,7 +38,11 @@ function UniversityCard({ university, college }: { university: string; college?:
     ? String(Math.round(admissionPointAverages.reduce((total, points) => total + points, 0) / admissionPointAverages.length))
     : '—';
   const campusImage = college ? (
-    <img src={college.heroImage} alt={tr('{p0} campus', { p0: tr(university) })} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+    <img
+      src={college.heroImage}
+      alt={tr('{p0} campus', { p0: tr(university) })}
+      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+    />
   ) : (
     <div className="flex h-full items-center justify-center bg-gradient-to-br from-secondary-fixed to-surface-container-high">
       <Icon name="account_balance" className="!text-6xl text-secondary" />
@@ -64,7 +70,7 @@ function UniversityCard({ university, college }: { university: string; college?:
   );
 
   return college ? (
-    <Link to={`/colleges/${college.id}`} className="card group block overflow-hidden transition hover:shadow-float lg:flex lg:h-full lg:flex-col">
+    <Link to={`/colleges/${college.slug ?? college.id}`} className="card group block overflow-hidden transition hover:shadow-float lg:flex lg:h-full lg:flex-col">
       <div className="relative aspect-[16/9] overflow-hidden bg-secondary-fixed lg:aspect-auto lg:min-h-0 lg:flex-1">
         {campusImage}
         <span className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold">
@@ -214,6 +220,12 @@ function UniversityListingCard({
   onSelect: () => void;
 }) {
   const studentCount = college?.stats.find((stat) => stat.label === 'Student Body')?.value;
+  const catalogEntry = universityByName(university);
+  const coverImage = catalogEntry?.slug === 'azerbaijan-medical-university'
+    ? '/images/atu-banner.jpg'
+    : catalogEntry?.slug === 'azerbaijan-institute-of-theology'
+      ? '/images/azerbaijan-theology-institute-banner.jpg'
+      : college?.heroImage;
 
   return (
     <button
@@ -224,7 +236,7 @@ function UniversityListingCard({
     >
       <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-primary-container via-secondary/80 to-[#86c7ce]">
         {college ? (
-          <img src={college.heroImage} alt={tr('{p0} campus', { p0: tr(university) })} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+          <img src={coverImage} alt={tr('{p0} campus', { p0: tr(university) })} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
         ) : (
           <>
             <div className="absolute -right-8 -top-12 h-48 w-48 rounded-full border-[20px] border-white/15" />
@@ -263,6 +275,7 @@ function isUniversityName(university: string, value: string) {
 
 export default function CollegesPage() {
   const t = useT();
+  const navigate = useNavigate();
   const colleges = useColleges();
   const location = useLocation();
   const routeState: unknown = location.state;
@@ -492,8 +505,8 @@ export default function CollegesPage() {
                   college={college}
                   selected={normalizeName(university) === normalizeName(selectedUniversity)}
                   onSelect={() => {
-                    selectUniversity(university);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    const universityEntry = universityByName(university);
+                    if (universityEntry) navigate(`/colleges/${universityEntry.slug}`);
                   }}
                 />
               );

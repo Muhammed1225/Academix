@@ -5,6 +5,7 @@ import { api, timeAgo } from './api';
 import { formatDate } from './i18n';
 import { toPost, type ApiPost, type Channel } from './contentService';
 import { eventFilterMetadata } from './data/eventFilterMetadata';
+import { universitiesCatalog, universityByName } from './data/universitiesCatalog';
 import type { College, Discussion, Event, Major, Mentor, MentorProfile, Review } from './data/types';
 
 const loadEvents = async () =>
@@ -128,6 +129,33 @@ const atuCollegeFallback: ApiCollege = {
   questionCount: 0,
   majorCount: 0,
   address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const theologyInstituteCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-institute-of-theology',
+  name: 'Azərbaycan İlahiyyat İnstitutu',
+  shortName: 'AIT',
+  universityId: 'azerbaijan-institute-of-theology',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded',
+  kind: 'Public university',
+  heroImage: '/images/azerbaijan-theology-institute-banner.jpg',
+  description: 'Bakı şəhərində (Məhəmməd Naxçıvani küçəsi 29) fəaliyyət göstərən ali təhsil müəssisəsidir və rektoru Aqil Şirinovdur. İnstitutda fəlsəfə doktoru üzrə doktorantura təhsili həyata keçirilir, həmçinin 2023-cü ilin dekabrında yanında Bakı İlahiyyat Kollecinin yaradılması barədə qərar qəbul olunub. Kitabxanasında Azərbaycan, rus, ingilis, türk, ərəb və fars dillərində 14 000-ə yaxın kitab saxlanılır. İnstitut "Din araşdırmaları" və "İlahiyyat" jurnallarını, eləcə də "Bülleten" və "İlahiyyatçı" qəzetini nəşr edir. Tələbələr "Erasmus" və "Mevlana" kimi beynəlxalq mübadilə proqramlarından yararlanmaq imkanına malikdirlər.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Məhəmməd Naxçıvani küçəsi 29',
   stats: [],
   mentors: [],
   discussions: [],
@@ -278,34 +306,34 @@ export const useCatalog = create<CatalogState>((set, get) => ({
     const list = await api<{ id: string }[]>('/api/colleges').catch(() => []);
     const colleges = await Promise.all(list.map((item) => api<ApiCollege>(`/api/colleges/${encodeURIComponent(item.id)}`).catch(() => null)));
     const apiColleges = colleges.filter((college): college is ApiCollege => college !== null);
-    const adaApiIndex = apiColleges.findIndex((college) =>
-      college.id === adaCollegeFallback.id
-      || college.universityId === adaCollegeFallback.universityId
-      || college.name?.toLocaleLowerCase('en') === 'ada university',
-    );
-    const adaApiCollege = adaApiIndex >= 0 ? apiColleges[adaApiIndex] : undefined;
-    const adaCollege = adaApiCollege
-      ? { ...adaApiCollege, heroImage: adaCollegeFallback.heroImage, description: adaCollegeFallback.description }
-      : adaCollegeFallback;
-    const atuApiIndex = apiColleges.findIndex((college) =>
-      college.id === atuCollegeFallback.id
-      || college.universityId === atuCollegeFallback.universityId
-      || college.name?.toLocaleLowerCase('en') === 'azerbaijan medical university',
-    );
-    const atuApiCollege = atuApiIndex >= 0 ? apiColleges[atuApiIndex] : undefined;
-    const atuCollege = atuApiCollege
-      ? {
-          ...atuApiCollege,
-          name: atuCollegeFallback.name,
-          shortName: atuCollegeFallback.shortName,
-          heroImage: atuCollegeFallback.heroImage,
-          description: atuCollegeFallback.description,
-        }
-      : atuCollegeFallback;
-    const excludedIndexes = new Set([adaApiIndex, atuApiIndex].filter((index) => index >= 0));
-    const otherApiColleges = apiColleges.filter((_, index) => !excludedIndexes.has(index));
+    const remappedApiColleges = apiColleges.map((college) => {
+      const catalogEntry = universityByName(college.name);
+      if (!catalogEntry) return college;
+      return {
+        ...college,
+        id: catalogEntry.slug,
+        slug: catalogEntry.slug,
+        name: catalogEntry.displayName ?? catalogEntry.name,
+        shortName: catalogEntry.shortName ?? college.shortName,
+        heroImage: catalogEntry.coverImage ?? college.heroImage,
+        description: catalogEntry.bio ?? college.description,
+      };
+    });
+    const remappedIds = new Set(remappedApiColleges.map((college) => college.id));
+    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback].filter((college) => !remappedIds.has(college.id));
+    for (const fallback of fallbacks) {
+      const catalogEntry = universitiesCatalog.find((entry) => entry.slug === fallback.id);
+      if (catalogEntry) {
+        fallback.id = catalogEntry.slug;
+        fallback.slug = catalogEntry.slug;
+        fallback.name = catalogEntry.displayName ?? catalogEntry.name;
+        fallback.shortName = catalogEntry.shortName ?? fallback.shortName;
+        fallback.heroImage = catalogEntry.coverImage ?? fallback.heroImage;
+        fallback.description = catalogEntry.bio ?? fallback.description;
+      }
+    }
     set({
-      colleges: [...otherApiColleges, adaCollege, atuCollege].map(toCollege),
+      colleges: [...remappedApiColleges, ...fallbacks].map(toCollege),
       collegesLoaded: true,
     });
   },

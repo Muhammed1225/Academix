@@ -224,6 +224,7 @@ export interface Major {
 
 export interface College {
   id: string;
+  slug?: string;
   name: string;
   shortName: string;
   location: string;

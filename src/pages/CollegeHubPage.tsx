@@ -1,6 +1,6 @@
 import { useT, tr, trParts } from '../i18n';
 import { useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 
 import { DiscussionCard } from '../components/CollegeCards';
 import PostCard from '../components/PostCard';
@@ -9,6 +9,7 @@ import { saveProfile } from '../authService';
 import { universityOptionId } from '../data/educationOptions';
 import { useColleges, useCollegesLoaded } from '../catalogStore';
 import bhosInfo from '../../data/bhosinfo.txt?raw';
+import { universityBySlug } from '../data/universitiesCatalog';
 import type { College, Post } from '../data/types';
 import { useApp } from '../store';
 
@@ -198,7 +199,8 @@ export default function CollegeHubPage() {
   const { collegeId } = useParams();
   const colleges = useColleges();
   const collegesLoaded = useCollegesLoaded();
-  const college = colleges.find((c) => c.id === collegeId);
+  const catalogUniversity = collegeId ? universityBySlug(collegeId) : undefined;
+  const college = colleges.find((c) => (c.slug ?? c.id) === collegeId);
   const user = useApp((s) => s.user);
   const setAuthenticatedUser = useApp((s) => s.setAuthenticatedUser);
   const setAuthOpen = useApp((s) => s.setAuthOpen);
@@ -240,22 +242,33 @@ export default function CollegeHubPage() {
   };
 
   if (!college && !collegesLoaded) return <div className="card p-10 text-center text-sm text-on-surface-variant" role="status">{t('collegeHub.loading', 'Loading…')}</div>;
-  if (!college) return <Navigate to="/colleges" replace />;
+  if (!collegeId || !catalogUniversity || !college) {
+    return (
+      <div className="card p-10 text-center">
+        <h1 className="font-headline text-2xl font-semibold text-primary">{tr('University not found')}</h1>
+        <Link to="/colleges" className="btn-primary mt-4 inline-flex">{tr('Browse universities')}</Link>
+      </div>
+    );
+  }
 
   const tabs: { id: HubTab | 'majors'; label: string; count?: number }[] = [
     { id: 'overview', get label() { return tr('Overview'); } },
     { id: 'majors', get label() { return tr('Majors Directory'); }, count: college.majorCount },
     { id: 'gallery', get label() { return tr('Gallery'); } },
   ];
-  const about = college.shortName.toLocaleUpperCase('en') === 'BHOS'
+  const about = catalogUniversity.slug === 'baku-higher-oil-school-bhos'
     ? bhosInfo.replace(/\s+/g, ' ').trim()
-    : college.description;
-  const name = tr(college.name);
+    : catalogUniversity.bio ?? college.description;
+  const name = tr(catalogUniversity.displayName ?? catalogUniversity.name);
+  const heroImage = catalogUniversity.coverImage ?? college.heroImage;
+  const logo = catalogUniversity.logo;
+  const founded = catalogUniversity.foundedYear ? `Founded ${catalogUniversity.foundedYear}` : college.founded;
+  const location = catalogUniversity.location ?? college.location;
   return (
     <div className="space-y-6">
       <section className="card overflow-hidden">
         <div className="relative h-56 sm:h-72">
-          <img src={college.heroImage} alt={name} className="h-full w-full object-cover" />
+          <img src={heroImage} alt={name} className="h-full w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-primary/70 via-primary/10 to-transparent" />
           <div className="absolute right-4 top-4 flex flex-wrap justify-end gap-2">
             <span className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-semibold text-secondary">
@@ -265,27 +278,23 @@ export default function CollegeHubPage() {
           <h1 className="absolute bottom-5 left-5 right-5 font-headline text-3xl font-bold text-white drop-shadow-sm sm:left-56 sm:text-4xl">{name}</h1>
         </div>
         <div className="relative flex flex-col gap-4 px-5 pb-5 pt-4 sm:flex-row sm:items-end sm:pl-56">
-          <span className="absolute -top-14 left-5 hidden h-28 w-48 overflow-hidden rounded-xl border-4 border-white bg-secondary-fixed shadow-header sm:flex">
-            <img
-              src={
-                college.shortName.toLocaleUpperCase('en') === 'ADA'
-                  ? '/images/ada-pfp.png'
-                  : college.shortName.toLocaleUpperCase('en') === 'ATU'
-                    ? '/images/atu-pfp.jpg'
-                    : '/images/bhos-logo.png'
-              }
-              alt={tr('{p0} logo', { p0: name })}
-              className="h-full w-full object-cover"
-            />
-          </span>
+          {logo && (
+            <span className="absolute -top-14 left-5 hidden h-28 w-48 overflow-hidden rounded-xl border-4 border-white bg-white p-0 shadow-header sm:flex">
+              <img
+                src={logo}
+                alt={tr('{p0} logo', { p0: name })}
+                className="h-full w-full object-contain"
+              />
+            </span>
+          )}
           <div className="flex flex-1 flex-wrap items-center gap-2 text-sm text-on-surface-variant">
             <Tag tone="green" icon="verified">
               {tr('Official Hub')}
             </Tag>
             <span className="flex items-center gap-1">
-              <Icon name="location_on" className="!text-[16px]" /> {tr(college.location)}
+              <Icon name="location_on" className="!text-[16px]" /> {tr(location)}
             </span>
-            <span>• {tr(college.founded)}</span>
+            <span>• {tr(founded)}</span>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
