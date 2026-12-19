@@ -28,6 +28,8 @@ const universityAliases: Record<string, string> = {
   'bhos (banm)': 'Baku Higher Oil School (BHOS)',
   'bhos banm': 'Baku Higher Oil School (BHOS)',
   ada: 'ADA University',
+  'azerbaijan medical university': 'Azerbaijan Medical University',
+  'azərbaycan tibb universiteti': 'Azerbaijan Medical University',
 };
 
 export function universityOptionId(value: string) {

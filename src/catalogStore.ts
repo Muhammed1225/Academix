@@ -64,6 +64,7 @@ interface ApiDiscussion {
 }
 
 type ApiCollege = Omit<College, 'mentors' | 'discussions' | 'majors'> & {
+  universityId?: string;
   mentors: ApiMentorCard[];
   discussions: ApiDiscussion[];
   majors: Major[];
@@ -81,6 +82,64 @@ export interface ApiReview {
   date: string;
   helpful: number;
 }
+
+const adaBiography = 'Bakı şəhərində (Əhməd bəy Ağaoğlu küçəsi 61, "Dədə Qorqud" parkının yaxınlığında) yerləşən dövlət ali təhsil müəssisəsidir. 6 mart 2006-cı ildə Azərbaycan Diplomatik Akademiyası kimi təsis edilib, 13 yanvar 2014-cü ildə isə Azərbaycan İnformasiya Texnologiyaları Universiteti ilə birləşdirilərək ADA Universiteti yaradılıb. Rektoru Hafiz Paşayevdir. 2009-cu ildən magistratura, 2011-ci ildən isə bakalavriat pilləsi üzrə təhsil verir. Universitetin nəzdində müxtəlif institut və fakültələr, eləcə də 2022/2023-cü tədris ilindən fəaliyyət göstərən Qazax Mərkəzi mövcuddur.';
+
+const adaCollegeFallback: ApiCollege = {
+  id: 'ada-university',
+  name: 'ADA University',
+  shortName: 'ADA',
+  universityId: 'ada-university',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 2006',
+  kind: 'Public university',
+  heroImage: '/images/ada-banner.jpg',
+  description: adaBiography,
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Əhməd bəy Ağaoğlu küçəsi 61',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const atuBiography = 'Azərbaycanın tibb profilli ali təhsil müəssisəsidir. Tarixi 1919-ci ildə Bakı Dövlət Universitetinin tibb fakültəsinin yaradılması ilə başlayıb, 1930-cu ilin iyununda müstəqil tibb institutuna çevrilib. İkinci Dünya müharibəsi illərində (1941–1944) dərsləri bir gün belə dayandırmadan 2082 həkim hazırlayıb. 1957-ci ildə instituta görkəmli ictimai xadim, həkim və yazıçı Nəriman Nərimanovun adı verilib. 1991-ci ilin fevralında ona universitet statusu təqdim olunub.';
+
+const atuCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-medical-university',
+  name: 'Azərbaycan Tibb Universiteti',
+  shortName: 'ATU',
+  universityId: 'azerbaijan-medical-university',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 1919',
+  kind: 'Public university',
+  heroImage: '/images/atu-banner.jpg',
+  description: atuBiography,
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
 
 type ApiMentorProfile = Omit<MentorProfile, 'posts' | 'reviews'> & {
   userId?: string;
@@ -218,7 +277,37 @@ export const useCatalog = create<CatalogState>((set, get) => ({
   reloadColleges: async () => {
     const list = await api<{ id: string }[]>('/api/colleges').catch(() => []);
     const colleges = await Promise.all(list.map((item) => api<ApiCollege>(`/api/colleges/${encodeURIComponent(item.id)}`).catch(() => null)));
-    set({ colleges: colleges.filter((college): college is ApiCollege => college !== null).map(toCollege), collegesLoaded: true });
+    const apiColleges = colleges.filter((college): college is ApiCollege => college !== null);
+    const adaApiIndex = apiColleges.findIndex((college) =>
+      college.id === adaCollegeFallback.id
+      || college.universityId === adaCollegeFallback.universityId
+      || college.name?.toLocaleLowerCase('en') === 'ada university',
+    );
+    const adaApiCollege = adaApiIndex >= 0 ? apiColleges[adaApiIndex] : undefined;
+    const adaCollege = adaApiCollege
+      ? { ...adaApiCollege, heroImage: adaCollegeFallback.heroImage, description: adaCollegeFallback.description }
+      : adaCollegeFallback;
+    const atuApiIndex = apiColleges.findIndex((college) =>
+      college.id === atuCollegeFallback.id
+      || college.universityId === atuCollegeFallback.universityId
+      || college.name?.toLocaleLowerCase('en') === 'azerbaijan medical university',
+    );
+    const atuApiCollege = atuApiIndex >= 0 ? apiColleges[atuApiIndex] : undefined;
+    const atuCollege = atuApiCollege
+      ? {
+          ...atuApiCollege,
+          name: atuCollegeFallback.name,
+          shortName: atuCollegeFallback.shortName,
+          heroImage: atuCollegeFallback.heroImage,
+          description: atuCollegeFallback.description,
+        }
+      : atuCollegeFallback;
+    const excludedIndexes = new Set([adaApiIndex, atuApiIndex].filter((index) => index >= 0));
+    const otherApiColleges = apiColleges.filter((_, index) => !excludedIndexes.has(index));
+    set({
+      colleges: [...otherApiColleges, adaCollege, atuCollege].map(toCollege),
+      collegesLoaded: true,
+    });
   },
 
   reloadEvents: async () => {

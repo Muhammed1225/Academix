@@ -22,7 +22,8 @@ function postAgeInHours(post: Post) {
 function collegeForUniversity(colleges: College[], university: string) {
   const normalizedName = normalizeName(university);
   return colleges.find((college) =>
-    [college.name, college.shortName].some((name) => normalizeName(name) === normalizedName),
+    [college.name, college.shortName, 'Azerbaijan Medical University', 'Azərbaycan Tibb Universiteti', 'ATU']
+      .some((name) => normalizeName(name) === normalizedName),
   );
 }
 

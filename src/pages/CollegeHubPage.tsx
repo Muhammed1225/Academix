@@ -265,8 +265,18 @@ export default function CollegeHubPage() {
           <h1 className="absolute bottom-5 left-5 right-5 font-headline text-3xl font-bold text-white drop-shadow-sm sm:left-56 sm:text-4xl">{name}</h1>
         </div>
         <div className="relative flex flex-col gap-4 px-5 pb-5 pt-4 sm:flex-row sm:items-end sm:pl-56">
-          <span className="absolute -top-14 left-5 hidden h-28 w-48 items-center justify-center rounded-xl border-4 border-white bg-secondary-fixed p-3 shadow-header sm:flex">
-            <img src="/images/bhos-logo.png" alt={tr('{p0} logo', { p0: name })} className="max-h-full w-full object-contain" />
+          <span className="absolute -top-14 left-5 hidden h-28 w-48 overflow-hidden rounded-xl border-4 border-white bg-secondary-fixed shadow-header sm:flex">
+            <img
+              src={
+                college.shortName.toLocaleUpperCase('en') === 'ADA'
+                  ? '/images/ada-pfp.png'
+                  : college.shortName.toLocaleUpperCase('en') === 'ATU'
+                    ? '/images/atu-pfp.jpg'
+                    : '/images/bhos-logo.png'
+              }
+              alt={tr('{p0} logo', { p0: name })}
+              className="h-full w-full object-cover"
+            />
           </span>
           <div className="flex flex-1 flex-wrap items-center gap-2 text-sm text-on-surface-variant">
             <Tag tone="green" icon="verified">
