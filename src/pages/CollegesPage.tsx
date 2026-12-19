@@ -221,19 +221,21 @@ function UniversityListingCard({
 }) {
   const studentCount = college?.stats.find((stat) => stat.label === 'Student Body')?.value;
   const catalogEntry = universityByName(university);
-  const coverImage = catalogEntry?.slug === 'azerbaijan-medical-university'
-    ? '/images/atu-banner.jpg'
-    : catalogEntry?.slug === 'azerbaijan-institute-of-theology'
-      ? '/images/azerbaijan-theology-institute-banner.jpg'
-      : catalogEntry?.slug === 'azerbaijan-state-oil-and-industry-university'
-        ? '/images/adnsu-banner.jpg'
-        : catalogEntry?.slug === 'azerbaijan-state-university-of-economics-unec'
-          ? '/images/unec-banner.jpg'
-          : catalogEntry?.slug === 'azerbaijan-technical-university'
-            ? '/images/aztu-banner.jpg'
-            : catalogEntry?.slug === 'azerbaijan-university'
-              ? '/images/au-banner.jpg'
-              : college?.heroImage;
+  const coverImage = catalogEntry?.slug === 'baku-state-university'
+    ? '/images/bdu-banner.jpg'
+    : catalogEntry?.slug === 'azerbaijan-medical-university'
+      ? '/images/atu-banner.jpg'
+      : catalogEntry?.slug === 'azerbaijan-institute-of-theology'
+        ? '/images/azerbaijan-theology-institute-banner.jpg'
+        : catalogEntry?.slug === 'azerbaijan-state-oil-and-industry-university'
+          ? '/images/adnsu-banner.jpg'
+          : catalogEntry?.slug === 'azerbaijan-state-university-of-economics-unec'
+            ? '/images/unec-banner.jpg'
+            : catalogEntry?.slug === 'azerbaijan-technical-university'
+              ? '/images/aztu-banner.jpg'
+              : catalogEntry?.slug === 'azerbaijan-university'
+                ? '/images/au-banner.jpg'
+                : college?.heroImage;
 
   return (
     <button

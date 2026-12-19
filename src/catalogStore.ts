@@ -277,6 +277,33 @@ const auCollegeFallback: ApiCollege = {
   saved: false,
 };
 
+const bduCollegeFallback: ApiCollege = {
+  id: 'baku-state-university',
+  name: 'Bakı Dövlət Universiteti',
+  shortName: 'BDU',
+  universityId: 'baku-state-university',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 1919',
+  kind: 'Public university',
+  heroImage: '/images/bdu-banner.jpg',
+  description: 'Bakı Dövlət Universiteti (BDU) 1 sentyabr 1919-cu ildə Azərbaycan Xalq Cümhuriyyəti Parlamenti tərəfindən müsəlman Şərqində Avropa tipli ilk ali təhsil müəssisəsi kimi təsis edilmişdir. İlk tədris ilində tarix-filologiya və tibb fakültələri ilə fəaliyyətə başlayan universitet ölkədə milli kadrların yetişdirilməsində müstəsna rol oynamışdır. Əsrdən artıq tarixi ərzində müxtəlif ictimai-siyasi dövrlərdən keçən BDU Azərbaycan elminin və maarifçiliyinin əsas mərkəzinə çevrilmişdir. Bu gün universitetin tərkibində 16 fakültə, elmi-tədqiqat institutları, Qazax filialı, Elmi Kitabxana və müasir laboratoriyalar fəaliyyət göstərir. Müxtəlif təhsil pillələri üzrə minlərlə tələbəyə yüksəkixtisaslı təhsil verən ali məktəb beynəlxalq elmi əlaqələrini də genişləndirir. Hazırda rektor Məleykə Abbaszadənin rəhbərlik etdiyi BDU Azərbaycanın ən nüfuzlu elm və təhsil ocağı olaraq fəaliyyətini uğurla davam etdirir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
 type ApiMentorProfile = Omit<MentorProfile, 'posts' | 'reviews'> & {
   userId?: string;
   collegeId?: string;
@@ -428,7 +455,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
       };
     });
     const remappedIds = new Set(remappedApiColleges.map((college) => college.id));
-    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback, aztuCollegeFallback, auCollegeFallback].filter((college) => !remappedIds.has(college.id));
+    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback, aztuCollegeFallback, auCollegeFallback, bduCollegeFallback].filter((college) => !remappedIds.has(college.id));
     for (const fallback of fallbacks) {
       const catalogEntry = universitiesCatalog.find((entry) => entry.slug === fallback.id);
       if (catalogEntry) {
