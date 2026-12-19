@@ -223,6 +223,60 @@ const unecCollegeFallback: ApiCollege = {
   saved: false,
 };
 
+const aztuCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-technical-university',
+  name: 'Azərbaycan Texniki Universiteti',
+  shortName: 'AzTU',
+  universityId: 'azerbaijan-technical-university',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 1950',
+  kind: 'Public university',
+  heroImage: '/images/aztu-banner.jpg',
+  description: 'Azərbaycan Texniki Universiteti (AzTU) 1950-ci ildə yaradılmış, kökləri isə 1887-ci ildə Bakıda açılan texniki məktəbə gedib çıxan aparıcı dövlət ali təhsil müəssisəsidir. 1920-ci ildə Bakı Politexnik İnstitutu kimi fəaliyyətini genişləndirən bu təhsil ocağı 1950-ci ildə Azərbaycan Politexnik İnstitutu adı ilə müstəqil ali məktəb kimi yenidən təşkil olunmuşdur. Azərbaycan müstəqillik qazandıqdan sonra, 1991-ci ildə instituta universitet statusu verilərək indiki adını almışdır. Hazırda Bakı şəhərində yerləşən və professor Vilayət Vəliyevin rəhbərlik etdiyi universitetdə 10.000-dən çox tələbə bakalavriat, magistratura və doktorantura pillələri üzrə təhsil alır. AzTU informasiya texnologiyaları, energetika, nəqliyyat, maşınqayırma, metallurgiya və iqtisadiyyat kimi strateji sahələr üzrə yüksəkixtisaslı mühəndis və mütəxəssislər hazırlayır. Müasir elmi-tədqiqat bazasına malik olan universitet 150-dən çox xarici ali məktəblə əməkdaşlıq edir və nüfuzlu beynəlxalq reytinqlərdə ölkəmizi təmsil edir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const auCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-university',
+  name: 'Azərbaycan Universiteti',
+  shortName: 'AU',
+  universityId: 'azerbaijan-university',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 1991',
+  kind: 'Private university',
+  heroImage: '/images/au-banner.jpg',
+  description: 'Azərbaycan Universiteti 1991-ci ildə təsis edilmiş və ölkəmizdə özəl ali təhsilin əsasını qoyan ilk özəl ali təhsil müəssisəsidir. 1993-cü ildə universitet statusu alaraq dövlət qeydiyyatından keçən bu təhsil ocağı Bakı şəhərində yerləşir. Hazırda universitetdə Biznes və iqtisadiyyat, Humanitar fənlər və İnformasiya-kommunikasiya texnologiyaları fakültələri üzrə bakalavriat, magistratura və doktorantura səviyyələrində kadr hazırlığı aparılır. Tədrisin Azərbaycan və ingilis dillərində təşkil olunduğu ali məktəb beynəlxalq mübadilə və ikili diplom proqramlarında fəal iştirak edir. 2017-ci ildən etibarən universitetə filologiya üzrə fəlsəfə doktoru Səadət Əliyeva rəhbərlik edir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
 type ApiMentorProfile = Omit<MentorProfile, 'posts' | 'reviews'> & {
   userId?: string;
   collegeId?: string;
@@ -374,7 +428,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
       };
     });
     const remappedIds = new Set(remappedApiColleges.map((college) => college.id));
-    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback].filter((college) => !remappedIds.has(college.id));
+    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback, aztuCollegeFallback, auCollegeFallback].filter((college) => !remappedIds.has(college.id));
     for (const fallback of fallbacks) {
       const catalogEntry = universitiesCatalog.find((entry) => entry.slug === fallback.id);
       if (catalogEntry) {

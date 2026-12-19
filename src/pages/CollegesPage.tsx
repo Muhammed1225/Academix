@@ -229,7 +229,11 @@ function UniversityListingCard({
         ? '/images/adnsu-banner.jpg'
         : catalogEntry?.slug === 'azerbaijan-state-university-of-economics-unec'
           ? '/images/unec-banner.jpg'
-          : college?.heroImage;
+          : catalogEntry?.slug === 'azerbaijan-technical-university'
+            ? '/images/aztu-banner.jpg'
+            : catalogEntry?.slug === 'azerbaijan-university'
+              ? '/images/au-banner.jpg'
+              : college?.heroImage;
 
   return (
     <button
