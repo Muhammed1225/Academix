@@ -169,6 +169,33 @@ const theologyInstituteCollegeFallback: ApiCollege = {
   saved: false,
 };
 
+const adnsuCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-state-oil-and-industry-university',
+  name: 'Azərbaycan Dövlət Neft və Senaye Universiteti',
+  shortName: 'ADNSU',
+  universityId: 'azerbaijan-state-oil-and-industry-university',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 1920',
+  kind: 'Public university',
+  heroImage: '/images/adnsu-banner.jpg',
+  description: 'Azərbaycan Dövlət Neft və Sənaye Universiteti (ADNSU) 1920-ci il noyabrın 16-da yaradılmış, Cənubi Qafqazın ən qədim və aparıcı texniki ali təhsil müəssisələrindən biridir. Bakı şəhərində (Azadlıq prospekti, 20) yerləşən universitetin hazırkı rektoru Rüfət Əzizovdur və burada 7 fakültə üzrə 15 000-dən çox tələbə təhsil alır.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Azadlıq prospekti, 20',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
 type ApiMentorProfile = Omit<MentorProfile, 'posts' | 'reviews'> & {
   userId?: string;
   collegeId?: string;
@@ -320,7 +347,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
       };
     });
     const remappedIds = new Set(remappedApiColleges.map((college) => college.id));
-    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback].filter((college) => !remappedIds.has(college.id));
+    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback].filter((college) => !remappedIds.has(college.id));
     for (const fallback of fallbacks) {
       const catalogEntry = universitiesCatalog.find((entry) => entry.slug === fallback.id);
       if (catalogEntry) {

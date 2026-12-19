@@ -225,7 +225,9 @@ function UniversityListingCard({
     ? '/images/atu-banner.jpg'
     : catalogEntry?.slug === 'azerbaijan-institute-of-theology'
       ? '/images/azerbaijan-theology-institute-banner.jpg'
-      : college?.heroImage;
+      : catalogEntry?.slug === 'azerbaijan-state-oil-and-industry-university'
+        ? '/images/adnsu-banner.jpg'
+        : college?.heroImage;
 
   return (
     <button
