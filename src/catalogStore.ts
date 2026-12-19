@@ -196,6 +196,33 @@ const adnsuCollegeFallback: ApiCollege = {
   saved: false,
 };
 
+const unecCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-state-university-of-economics-unec',
+  name: 'Azərbaycan Dövlət İqtisad Universiteti (UNEC)',
+  shortName: 'UNEC',
+  universityId: 'azerbaijan-state-university-of-economics-unec',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 1930',
+  kind: 'Public university',
+  heroImage: '/images/unec-banner.jpg',
+  description: 'Azərbaycan Dövlət İqtisad Universiteti (UNEC) 1930-cu ildə yaradılmış, Cənubi Qafqazın ən iri iqtisadyönümlü ali təhsil müəssisələrindən biridir. Bakı şəhərində (İstiqlaliyyət küçəsi, 6) əsas tədris binası yerləşən universitetin rektoru 2014-cü ildən professor Ədalət Muradovdur və burada 16 000-dən çox tələbə təhsil alır.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'İstiqlaliyyət küçəsi, 6',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
 type ApiMentorProfile = Omit<MentorProfile, 'posts' | 'reviews'> & {
   userId?: string;
   collegeId?: string;
@@ -347,7 +374,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
       };
     });
     const remappedIds = new Set(remappedApiColleges.map((college) => college.id));
-    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback].filter((college) => !remappedIds.has(college.id));
+    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback].filter((college) => !remappedIds.has(college.id));
     for (const fallback of fallbacks) {
       const catalogEntry = universitiesCatalog.find((entry) => entry.slug === fallback.id);
       if (catalogEntry) {
