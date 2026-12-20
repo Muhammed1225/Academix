@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 
 import { api, timeAgo } from './api';
-import { formatDate } from './i18n';
+import { formatDate, useI18n } from './i18n';
 import { toPost, type ApiPost, type Channel } from './contentService';
 import { eventFilterMetadata } from './data/eventFilterMetadata';
-import { universitiesCatalog, universityByName } from './data/universitiesCatalog';
+import { getLocalizedUniversityBio, universitiesCatalog, universityByName } from './data/universitiesCatalog';
 import type { College, Discussion, Event, Major, Mentor, MentorProfile, Review } from './data/types';
 
 const loadEvents = async () =>
@@ -125,33 +125,6 @@ const atuCollegeFallback: ApiCollege = {
   kind: 'Public university',
   heroImage: '/images/atu-banner.jpg',
   description: atuBiography,
-  mentorCount: 0,
-  questionCount: 0,
-  majorCount: 0,
-  address: 'Bakı, Azərbaycan',
-  stats: [],
-  mentors: [],
-  discussions: [],
-  deadlines: [],
-  checklist: [],
-  salaries: [],
-  employers: [],
-  similar: [],
-  majorCategories: [],
-  majors: [],
-  saved: false,
-};
-
-const bsuCollegeFallback: ApiCollege = {
-  id: 'baku-slavic-university',
-  name: 'Bakı Slavyan Universiteti',
-  shortName: 'BSU',
-  universityId: 'baku-slavic-university',
-  location: 'Bakı, Azərbaycan',
-  founded: 'Founded 2000',
-  kind: 'Public university',
-  heroImage: '/images/baku-slavic-university-banner.jpg',
-  description: 'Bakı Slavyan Universiteti dövlət ali təhsil müəssisəsidir.',
   mentorCount: 0,
   questionCount: 0,
   majorCount: 0,
@@ -358,6 +331,249 @@ const bmuCollegeFallback: ApiCollege = {
   saved: false,
 };
 
+const diaCollegeFallback: ApiCollege = {
+  id: 'academy-of-public-administration-under-the-president-of-the-republic-of-azerbaijan',
+  name: 'Azərbaycan Respublikasının Prezidenti yanında Dövlət İdarəçilik Akademiyası',
+  shortName: 'DİA',
+  universityId: 'academy-of-public-administration-under-the-president-of-the-republic-of-azerbaijan',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 1999',
+  kind: 'Public university',
+  heroImage: '/images/dia-banner.jpg',
+  description: 'Azərbaycan Respublikasının Prezidenti yanında Dövlət İdarəçilik Akademiyası (DİA) 3 yanvar 1999-cu ildə Ulu Öndər Heydər Əliyevin fərmanı ilə dövlət idarəçiliyi sahəsində peşəkar kadrlar hazırlamaq məqsədilə yaradılmışdır.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const fhnaCollegeFallback: ApiCollege = {
+  id: 'academy-of-the-ministry-of-emergency-situations',
+  name: 'Fövqəladə Hallar Nazirliyinin Akademiyası',
+  shortName: 'FHNA',
+  universityId: 'academy-of-the-ministry-of-emergency-situations',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 2008',
+  kind: 'Public university',
+  heroImage: '/images/fhna-banner.jpg',
+  description: 'Azərbaycan Respublikası Fövqəladə Hallar Nazirliyinin Akademiyası Fövqəladə Hallar Nazirliyi (FHN) üçün xüsusi ixtisaslı ali təhsilli kadrlar hazırlayan, əlavə təhsil və elmi-tədqiqat işləri aparan xüsusi təyinatlı dövlət ali təhsil müəssisəsidir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const dsxCollegeFallback: ApiCollege = {
+  id: 'academy-of-the-state-border-service-of-azerbaijan',
+  name: 'Azərbaycan Respublikası Dövlət Sərhəd Xidmətinin Akademiyası',
+  shortName: 'DSX',
+  universityId: 'academy-of-the-state-border-service-of-azerbaijan',
+  location: 'Bakı, Xətai rayonu',
+  founded: 'Founded 2007',
+  kind: 'Public university',
+  heroImage: '/images/dsx-banner.jpg',
+  description: 'Azərbaycan Respublikası Dövlət Sərhəd Xidmətinin Akademiyası (DSX Akademiyası) dövlət sərhədinin mühafizəsi və hərbi iş sahələri üzrə peşəkar zabit kadrları hazırlayan xüsusi təyinatlı ali hərbi təhsil müəssisəsidir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Xətai rayonu',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const dgkaCollegeFallback: ApiCollege = {
+  id: 'academy-of-the-state-customs-committee-of-azerbaijan',
+  name: 'Azərbaycan Respublikası Dövlət Gömrük Komitəsinin Akademiyası',
+  shortName: 'DGKA',
+  universityId: 'academy-of-the-state-customs-committee-of-azerbaijan',
+  location: 'Bakı, Sabunçu rayonu',
+  founded: 'Founded 2012',
+  kind: 'Public university',
+  heroImage: '/images/dgka-banner.jpg',
+  description: 'Azərbaycan Respublikası Dövlət Gömrük Komitəsinin Akademiyası (DGKA) 24 yanvar 2012-ci ildə yaradılmış, Bakı şəhərinin Sabunçu rayonunda yerləşən xüsusi təyinatlı dövlət ali təhsil müəssisəsidir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Zabrat-Maştağa şossesi, 2',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const aesmaCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-academy-of-labour-and-social-relations',
+  name: 'Azərbaycan Əmək və Sosial Münasibətlər Akademiyası',
+  shortName: 'AƏSMA',
+  universityId: 'azerbaijan-academy-of-labour-and-social-relations',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 1952',
+  kind: 'Private university',
+  heroImage: '/images/aesma-banner.jpg',
+  description: 'Azərbaycan Əmək və Sosial Münasibətlər Akademiyası (AƏSMA) Azərbaycan Həmkarlar İttifaqları Konfederasiyasının təsisçiliyi ilə Bakı şəhərində fəaliyyət göstərən özəl ali təhsil müəssisəsidir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const akuCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-cooperation-university',
+  name: 'Azərbaycan Kooperasiya Universiteti',
+  shortName: 'AKU',
+  universityId: 'azerbaijan-cooperation-university',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 1964',
+  kind: 'Public university',
+  heroImage: '/images/aku-banner.jpg',
+  description: 'Azərbaycan Kooperasiya Universiteti 1964-cü ildə təsis edilmiş və ölkənin iqtisadiyyat, idarəetmə və kooperasiya sahəsində ixtisaslaşmış aparıcı ali təhsil müəssisələrindən biridir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const amkCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-national-conservatory',
+  name: 'Azərbaycan Milli Konservatoriyası',
+  shortName: 'AMK',
+  universityId: 'azerbaijan-national-conservatory',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 2000',
+  kind: 'Public university',
+  heroImage: '/images/amk-banner.jpg',
+  description: 'Azərbaycan Milli Konservatoriyası (AMK) milli musiqi irsinin qorunması, tədrisi və elmi cəhətdən araşdırılması məqsədilə 13 iyun 2000-ci ildə təsis edilmiş dövlət ali təhsil müəssisəsidir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const adraCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-state-academy-of-fine-arts',
+  name: 'Azərbaycan Dövlət Rəssamlıq Akademiyası',
+  shortName: 'ADRA',
+  universityId: 'azerbaijan-state-academy-of-fine-arts',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 2000',
+  kind: 'Public university',
+  heroImage: '/images/adra-banner.jpg',
+  description: 'Azərbaycan Dövlət Rəssamlıq Akademiyası 13 iyun 2000-ci ildə ümummilli lider Heydər Əliyevin fərmanı ilə təsis edilmiş ali rəssamlıq təhsili ocağıdır.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const adbtiaCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-state-academy-of-physical-education-and-sport',
+  name: 'Azərbaycan Dövlət Bədən Tərbiyəsi və İdman Akademiyası',
+  shortName: 'ADBTİA',
+  universityId: 'azerbaijan-state-academy-of-physical-education-and-sport',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 1930',
+  kind: 'Public university',
+  heroImage: '/images/adbtia-banner.jpg',
+  description: 'Azərbaycan İdman Akademiyası 1930-cu ildə yaradılmış, ölkənin bədən tərbiyəsi və idman sahəsində aparıcı ali təhsil müəssisəsidir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
 type ApiMentorProfile = Omit<MentorProfile, 'posts' | 'reviews'> & {
   userId?: string;
   collegeId?: string;
@@ -505,11 +721,11 @@ export const useCatalog = create<CatalogState>((set, get) => ({
         name: catalogEntry.displayName ?? catalogEntry.name,
         shortName: catalogEntry.shortName ?? college.shortName,
         heroImage: catalogEntry.coverImage ?? college.heroImage,
-        description: catalogEntry.bio ?? college.description,
+        description: catalogEntry.bio ? getLocalizedUniversityBio(catalogEntry.bio, useI18n.getState().culture) : college.description,
       };
     });
     const remappedIds = new Set(remappedApiColleges.map((college) => college.id));
-    const fallbacks = [adaCollegeFallback, atuCollegeFallback, bsuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback, aztuCollegeFallback, auCollegeFallback, bduCollegeFallback, bmuCollegeFallback].filter((college) => !remappedIds.has(college.id));
+    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback, aztuCollegeFallback, auCollegeFallback, bduCollegeFallback, bmuCollegeFallback, diaCollegeFallback, fhnaCollegeFallback, dsxCollegeFallback, dgkaCollegeFallback, aesmaCollegeFallback, akuCollegeFallback, amkCollegeFallback, adraCollegeFallback, adbtiaCollegeFallback].filter((college) => !remappedIds.has(college.id));
     for (const fallback of fallbacks) {
       const catalogEntry = universitiesCatalog.find((entry) => entry.slug === fallback.id);
       if (catalogEntry) {
@@ -518,7 +734,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
         fallback.name = catalogEntry.displayName ?? catalogEntry.name;
         fallback.shortName = catalogEntry.shortName ?? fallback.shortName;
         fallback.heroImage = catalogEntry.coverImage ?? fallback.heroImage;
-        fallback.description = catalogEntry.bio ?? fallback.description;
+        fallback.description = catalogEntry.bio ? getLocalizedUniversityBio(catalogEntry.bio, useI18n.getState().culture) : fallback.description;
       }
     }
     set({
