@@ -385,6 +385,114 @@ const fhnaCollegeFallback: ApiCollege = {
   saved: false,
 };
 
+const dsxCollegeFallback: ApiCollege = {
+  id: 'academy-of-the-state-border-service-of-azerbaijan',
+  name: 'Azərbaycan Respublikası Dövlət Sərhəd Xidmətinin Akademiyası',
+  shortName: 'DSX',
+  universityId: 'academy-of-the-state-border-service-of-azerbaijan',
+  location: 'Bakı, Xətai rayonu',
+  founded: 'Founded 2007',
+  kind: 'Public university',
+  heroImage: '/images/dsx-banner.jpg',
+  description: 'Azərbaycan Respublikası Dövlət Sərhəd Xidmətinin Akademiyası (DSX Akademiyası) dövlət sərhədinin mühafizəsi və hərbi iş sahələri üzrə peşəkar zabit kadrları hazırlayan xüsusi təyinatlı ali hərbi təhsil müəssisəsidir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Xətai rayonu',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const dgkaCollegeFallback: ApiCollege = {
+  id: 'academy-of-the-state-customs-committee-of-azerbaijan',
+  name: 'Azərbaycan Respublikası Dövlət Gömrük Komitəsinin Akademiyası',
+  shortName: 'DGKA',
+  universityId: 'academy-of-the-state-customs-committee-of-azerbaijan',
+  location: 'Bakı, Sabunçu rayonu',
+  founded: 'Founded 2012',
+  kind: 'Public university',
+  heroImage: '/images/dgka-banner.jpg',
+  description: 'Azərbaycan Respublikası Dövlət Gömrük Komitəsinin Akademiyası (DGKA) 24 yanvar 2012-ci ildə yaradılmış, Bakı şəhərinin Sabunçu rayonunda yerləşən xüsusi təyinatlı dövlət ali təhsil müəssisəsidir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Zabrat-Maştağa şossesi, 2',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const aesmaCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-academy-of-labour-and-social-relations',
+  name: 'Azərbaycan Əmək və Sosial Münasibətlər Akademiyası',
+  shortName: 'AƏSMA',
+  universityId: 'azerbaijan-academy-of-labour-and-social-relations',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 1952',
+  kind: 'Private university',
+  heroImage: '/images/aesma-banner.jpg',
+  description: 'Azərbaycan Əmək və Sosial Münasibətlər Akademiyası (AƏSMA) Azərbaycan Həmkarlar İttifaqları Konfederasiyasının təsisçiliyi ilə Bakı şəhərində fəaliyyət göstərən özəl ali təhsil müəssisəsidir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const akuCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-cooperation-university',
+  name: 'Azərbaycan Kooperasiya Universiteti',
+  shortName: 'AKU',
+  universityId: 'azerbaijan-cooperation-university',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 1964',
+  kind: 'Public university',
+  heroImage: '/images/aku-banner.jpg',
+  description: 'Azərbaycan Kooperasiya Universiteti 1964-cü ildə təsis edilmiş və ölkənin iqtisadiyyat, idarəetmə və kooperasiya sahəsində ixtisaslaşmış aparıcı ali təhsil müəssisələrindən biridir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
 type ApiMentorProfile = Omit<MentorProfile, 'posts' | 'reviews'> & {
   userId?: string;
   collegeId?: string;
@@ -536,7 +644,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
       };
     });
     const remappedIds = new Set(remappedApiColleges.map((college) => college.id));
-    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback, aztuCollegeFallback, auCollegeFallback, bduCollegeFallback, bmuCollegeFallback, diaCollegeFallback, fhnaCollegeFallback].filter((college) => !remappedIds.has(college.id));
+    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback, aztuCollegeFallback, auCollegeFallback, bduCollegeFallback, bmuCollegeFallback, diaCollegeFallback, fhnaCollegeFallback, dsxCollegeFallback, dgkaCollegeFallback, aesmaCollegeFallback, akuCollegeFallback].filter((college) => !remappedIds.has(college.id));
     for (const fallback of fallbacks) {
       const catalogEntry = universitiesCatalog.find((entry) => entry.slug === fallback.id);
       if (catalogEntry) {
