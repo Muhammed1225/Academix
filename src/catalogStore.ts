@@ -493,6 +493,87 @@ const akuCollegeFallback: ApiCollege = {
   saved: false,
 };
 
+const amkCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-national-conservatory',
+  name: 'Azərbaycan Milli Konservatoriyası',
+  shortName: 'AMK',
+  universityId: 'azerbaijan-national-conservatory',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 2000',
+  kind: 'Public university',
+  heroImage: '/images/amk-banner.jpg',
+  description: 'Azərbaycan Milli Konservatoriyası (AMK) milli musiqi irsinin qorunması, tədrisi və elmi cəhətdən araşdırılması məqsədilə 13 iyun 2000-ci ildə təsis edilmiş dövlət ali təhsil müəssisəsidir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const adraCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-state-academy-of-fine-arts',
+  name: 'Azərbaycan Dövlət Rəssamlıq Akademiyası',
+  shortName: 'ADRA',
+  universityId: 'azerbaijan-state-academy-of-fine-arts',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 2000',
+  kind: 'Public university',
+  heroImage: '/images/adra-banner.jpg',
+  description: 'Azərbaycan Dövlət Rəssamlıq Akademiyası 13 iyun 2000-ci ildə ümummilli lider Heydər Əliyevin fərmanı ilə təsis edilmiş ali rəssamlıq təhsili ocağıdır.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const adbtiaCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-state-academy-of-physical-education-and-sport',
+  name: 'Azərbaycan Dövlət Bədən Tərbiyəsi və İdman Akademiyası',
+  shortName: 'ADBTİA',
+  universityId: 'azerbaijan-state-academy-of-physical-education-and-sport',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 1930',
+  kind: 'Public university',
+  heroImage: '/images/adbtia-banner.jpg',
+  description: 'Azərbaycan İdman Akademiyası 1930-cu ildə yaradılmış, ölkənin bədən tərbiyəsi və idman sahəsində aparıcı ali təhsil müəssisəsidir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
 type ApiMentorProfile = Omit<MentorProfile, 'posts' | 'reviews'> & {
   userId?: string;
   collegeId?: string;
@@ -644,7 +725,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
       };
     });
     const remappedIds = new Set(remappedApiColleges.map((college) => college.id));
-    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback, aztuCollegeFallback, auCollegeFallback, bduCollegeFallback, bmuCollegeFallback, diaCollegeFallback, fhnaCollegeFallback, dsxCollegeFallback, dgkaCollegeFallback, aesmaCollegeFallback, akuCollegeFallback].filter((college) => !remappedIds.has(college.id));
+    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback, aztuCollegeFallback, auCollegeFallback, bduCollegeFallback, bmuCollegeFallback, diaCollegeFallback, fhnaCollegeFallback, dsxCollegeFallback, dgkaCollegeFallback, aesmaCollegeFallback, akuCollegeFallback, amkCollegeFallback, adraCollegeFallback, adbtiaCollegeFallback].filter((college) => !remappedIds.has(college.id));
     for (const fallback of fallbacks) {
       const catalogEntry = universitiesCatalog.find((entry) => entry.slug === fallback.id);
       if (catalogEntry) {
