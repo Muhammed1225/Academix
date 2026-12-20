@@ -175,7 +175,7 @@ export function directConversationId(firstUserId: string, secondUserId: string) 
 /* ---------- feed ---------- */
 
 export interface FeedQuery {
-  tab?: 'trending' | 'latest' | 'essays';
+  tab?: 'for-you' | 'trending' | 'latest' | 'essays';
   channel?: string;
   authorId?: string;
   bookmarked?: boolean;
@@ -227,6 +227,15 @@ export async function votePost(id: string, direction: 1 | -1) {
 
 export async function toggleBookmark(id: string) {
   return toPost(await api<ApiPost>(`/api/posts/${encodeURIComponent(id)}/bookmark`, { method: 'POST' }));
+}
+
+/** Interest signals for the personal feed; losing one is harmless, so errors are ignored. */
+export function sendReadingTime(id: string, seconds: number) {
+  api(`/api/posts/${encodeURIComponent(id)}/read`, { method: 'POST', body: { seconds }, keepalive: true }).catch(() => undefined);
+}
+
+export function sendShare(id: string) {
+  api(`/api/posts/${encodeURIComponent(id)}/share`, { method: 'POST' }).catch(() => undefined);
 }
 
 export async function addComment(id: string, text: string) {

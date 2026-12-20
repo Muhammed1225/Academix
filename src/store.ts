@@ -13,6 +13,7 @@ import {
   fetchConversation,
   fetchConversations,
   fetchFeed,
+  fetchPost,
   markConversationRead,
   openDirectConversation,
   sendMessage,
@@ -115,6 +116,8 @@ interface AppState {
   messageSoundsEnabled: boolean;
 
   loadFeed: () => Promise<void>;
+  /** Puts one post (from a shared link) at the top of the feed. */
+  showPost: (postId: string) => Promise<void>;
   loadSavedPosts: () => Promise<void>;
   loadConversations: () => Promise<void>;
   loadConversation: (conversationId: string) => Promise<void>;
@@ -198,10 +201,19 @@ export const useApp = create<AppState>((set, get) => ({
 
   loadFeed: async () => {
     try {
-      const page = await fetchFeed({ tab: 'latest' });
+      const page = await fetchFeed({ tab: 'for-you' });
       set({ posts: page.items, postsLoaded: true });
     } catch (reason) {
       set({ postsLoaded: true });
+      get().showToast(errorMessage(reason, t('errors.feed', 'Unable to load the feed.')), 'error');
+    }
+  },
+
+  showPost: async (postId) => {
+    try {
+      const post = await fetchPost(postId);
+      set((s) => ({ posts: [post, ...s.posts.filter((item) => item.id !== postId)] }));
+    } catch (reason) {
       get().showToast(errorMessage(reason, t('errors.feed', 'Unable to load the feed.')), 'error');
     }
   },

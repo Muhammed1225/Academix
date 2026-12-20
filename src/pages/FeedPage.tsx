@@ -121,6 +121,8 @@ function ProfileSummary() {
 export default function FeedPage() {
   const t = useT();
   const posts = useApp((s) => s.posts);
+  const postsLoaded = useApp((s) => s.postsLoaded);
+  const showPost = useApp((s) => s.showPost);
   const colleges = useColleges();
   const channels = useCatalog((s) => s.channels);
   const feedMajorOptions = useMemo(() => feedMajorOptionsFor(colleges), [colleges]);
@@ -193,6 +195,15 @@ export default function FeedPage() {
       document.removeEventListener('keydown', closeOnEscape);
     };
   }, [authorFilterOpen]);
+
+  // Shared links (/#post-<id>) open at the post, also when it is not among the loaded ones.
+  const linkedPostId = location.hash.startsWith('#post-') ? decodeURIComponent(location.hash.slice(6)) : '';
+  const linkedPostLoaded = posts.some((post) => post.id === linkedPostId);
+  useEffect(() => {
+    if (!linkedPostId || !postsLoaded) return;
+    if (linkedPostLoaded) document.getElementById(`post-${linkedPostId}`)?.scrollIntoView({ block: 'start' });
+    else void showPost(linkedPostId);
+  }, [linkedPostId, linkedPostLoaded, postsLoaded, showPost]);
 
   const normalizedQuery = normalized(query);
   const visible = posts.filter((post) => {

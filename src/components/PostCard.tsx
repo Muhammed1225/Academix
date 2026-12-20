@@ -1,11 +1,13 @@
 import { useT, tr } from '../i18n';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useColleges } from '../catalogStore';
 import type { Post } from '../data/types';
 import { displayName } from '../data/userIdentity';
 import { useApp } from '../store';
+import { sendShare } from '../contentService';
+import { useReadingTime } from '../useReadingTime';
 import RichText from './RichText';
 import { Avatar, Icon, VerificationBadge, cx } from './ui';
 import UserAvatar from './UserAvatar';
@@ -22,6 +24,8 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
   const showToast = useApp((s) => s.showToast);
   const user = useApp((s) => s.user);
   const parentPost = useApp((s) => post.parentPostId ? s.posts.find((item) => item.id === post.parentPostId) : undefined);
+  const articleRef = useRef<HTMLElement>(null);
+  useReadingTime(articleRef, post.id, interactive && Boolean(user) && !post.mine);
   const [threadOpen, setThreadOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [pdfUrl, setPdfUrl] = useState('');
@@ -60,6 +64,17 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
     addComment(post.id, draft.trim());
     setDraft('');
     setThreadOpen(true);
+  };
+
+  const share = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/#post-${encodeURIComponent(post.id)}`);
+    } catch {
+      showToast(tr('Unable to copy the link'), 'error');
+      return;
+    }
+    showToast(tr('Link copied to clipboard'), 'link');
+    if (user) sendShare(post.id);
   };
 
   const voteInPoll = (optionIndex: number) => {
@@ -103,7 +118,7 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
   );
 
   return (
-    <article id={`post-${post.id}`} className="card overflow-hidden">
+    <article ref={articleRef} id={`post-${post.id}`} className="card scroll-mt-24 overflow-hidden">
       <div className="px-5 pt-5">
         {post.partnershipCompetition && (
           <div className="mb-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full bg-secondary-fixed px-3 py-1.5 text-xs font-semibold text-on-secondary-fixed">
@@ -264,7 +279,7 @@ export default function PostCard({ post, interactive = true }: { post: Post; int
           <Icon name={post.bookmarked ? 'bookmark' : 'bookmark_border'} fill={post.bookmarked} />
         </button>
         <div className="flex-1" />
-        <button type="button" onClick={() => showToast(tr('Link copied to clipboard'), 'link')} className="btn-ghost !h-9 !px-3">
+        <button type="button" onClick={() => void share()} className="btn-ghost !h-9 !px-3">
           <Icon name="share" /> <span className="hidden sm:inline">{t('post.share', 'Share')}</span>
         </button>
       </div>
