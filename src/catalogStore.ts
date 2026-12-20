@@ -142,6 +142,33 @@ const atuCollegeFallback: ApiCollege = {
   saved: false,
 };
 
+const bsuCollegeFallback: ApiCollege = {
+  id: 'baku-slavic-university',
+  name: 'Bakı Slavyan Universiteti',
+  shortName: 'BSU',
+  universityId: 'baku-slavic-university',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 2000',
+  kind: 'Public university',
+  heroImage: '/images/baku-slavic-university-banner.jpg',
+  description: 'Bakı Slavyan Universiteti dövlət ali təhsil müəssisəsidir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
 const theologyInstituteCollegeFallback: ApiCollege = {
   id: 'azerbaijan-institute-of-theology',
   name: 'Azərbaycan İlahiyyat İnstitutu',
@@ -482,7 +509,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
       };
     });
     const remappedIds = new Set(remappedApiColleges.map((college) => college.id));
-    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback, aztuCollegeFallback, auCollegeFallback, bduCollegeFallback, bmuCollegeFallback].filter((college) => !remappedIds.has(college.id));
+    const fallbacks = [adaCollegeFallback, atuCollegeFallback, bsuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback, aztuCollegeFallback, auCollegeFallback, bduCollegeFallback, bmuCollegeFallback].filter((college) => !remappedIds.has(college.id));
     for (const fallback of fallbacks) {
       const catalogEntry = universitiesCatalog.find((entry) => entry.slug === fallback.id);
       if (catalogEntry) {
