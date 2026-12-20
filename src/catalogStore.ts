@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 
 import { api, timeAgo } from './api';
-import { formatDate } from './i18n';
+import { formatDate, useI18n } from './i18n';
 import { toPost, type ApiPost, type Channel } from './contentService';
 import { eventFilterMetadata } from './data/eventFilterMetadata';
-import { universitiesCatalog, universityByName } from './data/universitiesCatalog';
+import { getLocalizedUniversityBio, universitiesCatalog, universityByName } from './data/universitiesCatalog';
 import type { College, Discussion, Event, Major, Mentor, MentorProfile, Review } from './data/types';
 
 const loadEvents = async () =>
@@ -331,6 +331,60 @@ const bmuCollegeFallback: ApiCollege = {
   saved: false,
 };
 
+const diaCollegeFallback: ApiCollege = {
+  id: 'academy-of-public-administration-under-the-president-of-the-republic-of-azerbaijan',
+  name: 'Azərbaycan Respublikasının Prezidenti yanında Dövlət İdarəçilik Akademiyası',
+  shortName: 'DİA',
+  universityId: 'academy-of-public-administration-under-the-president-of-the-republic-of-azerbaijan',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 1999',
+  kind: 'Public university',
+  heroImage: '/images/dia-banner.jpg',
+  description: 'Azərbaycan Respublikasının Prezidenti yanında Dövlət İdarəçilik Akademiyası (DİA) 3 yanvar 1999-cu ildə Ulu Öndər Heydər Əliyevin fərmanı ilə dövlət idarəçiliyi sahəsində peşəkar kadrlar hazırlamaq məqsədilə yaradılmışdır.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
+const fhnaCollegeFallback: ApiCollege = {
+  id: 'academy-of-the-ministry-of-emergency-situations',
+  name: 'Fövqəladə Hallar Nazirliyinin Akademiyası',
+  shortName: 'FHNA',
+  universityId: 'academy-of-the-ministry-of-emergency-situations',
+  location: 'Bakı, Azərbaycan',
+  founded: 'Founded 2008',
+  kind: 'Public university',
+  heroImage: '/images/fhna-banner.jpg',
+  description: 'Azərbaycan Respublikası Fövqəladə Hallar Nazirliyinin Akademiyası Fövqəladə Hallar Nazirliyi (FHN) üçün xüsusi ixtisaslı ali təhsilli kadrlar hazırlayan, əlavə təhsil və elmi-tədqiqat işləri aparan xüsusi təyinatlı dövlət ali təhsil müəssisəsidir.',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Bakı, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
 type ApiMentorProfile = Omit<MentorProfile, 'posts' | 'reviews'> & {
   userId?: string;
   collegeId?: string;
@@ -478,11 +532,11 @@ export const useCatalog = create<CatalogState>((set, get) => ({
         name: catalogEntry.displayName ?? catalogEntry.name,
         shortName: catalogEntry.shortName ?? college.shortName,
         heroImage: catalogEntry.coverImage ?? college.heroImage,
-        description: catalogEntry.bio ?? college.description,
+        description: catalogEntry.bio ? getLocalizedUniversityBio(catalogEntry.bio, useI18n.getState().culture) : college.description,
       };
     });
     const remappedIds = new Set(remappedApiColleges.map((college) => college.id));
-    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback, aztuCollegeFallback, auCollegeFallback, bduCollegeFallback, bmuCollegeFallback].filter((college) => !remappedIds.has(college.id));
+    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback, aztuCollegeFallback, auCollegeFallback, bduCollegeFallback, bmuCollegeFallback, diaCollegeFallback, fhnaCollegeFallback].filter((college) => !remappedIds.has(college.id));
     for (const fallback of fallbacks) {
       const catalogEntry = universitiesCatalog.find((entry) => entry.slug === fallback.id);
       if (catalogEntry) {
@@ -491,7 +545,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
         fallback.name = catalogEntry.displayName ?? catalogEntry.name;
         fallback.shortName = catalogEntry.shortName ?? fallback.shortName;
         fallback.heroImage = catalogEntry.coverImage ?? fallback.heroImage;
-        fallback.description = catalogEntry.bio ?? fallback.description;
+        fallback.description = catalogEntry.bio ? getLocalizedUniversityBio(catalogEntry.bio, useI18n.getState().culture) : fallback.description;
       }
     }
     set({

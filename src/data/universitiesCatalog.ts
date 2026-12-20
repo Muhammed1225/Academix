@@ -1,6 +1,10 @@
 import universitiesText from '../../data/universities.txt?raw';
 import { educationOptionId } from './educationOptions';
 
+export const SUPPORTED_BIO_LOCALES = ['az', 'en'] as const;
+export type UniversityBio = Record<(typeof SUPPORTED_BIO_LOCALES)[number], string> &
+  Partial<Record<string, string>>;
+
 export interface UniversityCatalogEntry {
   id: string;
   slug: string;
@@ -11,7 +15,7 @@ export interface UniversityCatalogEntry {
   coverImage?: string;
   foundedYear?: string;
   location?: string;
-  bio?: string;
+  bio?: UniversityBio;
 }
 
 const atuBio = 'Azərbaycanın tibb profilli ali təhsil müəssisəsidir. Tarixi 1919-ci ildə Bakı Dövlət Universitetinin tibb fakültəsinin yaradılması ilə başlayıb, 1930-cu ilin iyununda müstəqil tibb institutuna çevrilib. İkinci Dünya müharibəsi illərində (1941–1944) dərsləri bir gün belə dayandırmadan 2082 həkim hazırlayıb. 1957-ci ildə instituta görkəmli ictimai xadim, həkim və yazıçı Nəriman Nərimanovun adı verilib. 1991-ci ilin fevralında ona universitet statusu təqdim olunub.';
@@ -32,7 +36,10 @@ const overrides: Record<string, Partial<UniversityCatalogEntry>> = {
     coverImage: '/images/bdu-banner.jpg',
     foundedYear: '1919',
     location: 'Bakı, Azərbaycan',
-    bio: bduBio,
+    bio: {
+      az: bduBio,
+      en: 'Baku State University (BSU) was founded on September 1, 1919, by the Parliament of the Azerbaijan Democratic Republic as the first European-type higher-education institution in the Muslim East. It began with history and philology and medical faculties and played an exceptional role in training national personnel. Over more than a century, BSU has become a major center of Azerbaijani science and education. It now includes 16 faculties, research institutes, the Qazax branch, the Scientific Library, and modern laboratories. Led by Rector Maleyka Abbaszadeh, BSU continues to serve as one of Azerbaijan’s leading institutions of science and higher education.',
+    },
   },
   'baku-engineering-university': {
     name: 'Baku Engineering University',
@@ -42,17 +49,54 @@ const overrides: Record<string, Partial<UniversityCatalogEntry>> = {
     coverImage: '/images/bmu-banner.jpg',
     foundedYear: '2016',
     location: 'Xırdalan, Azərbaycan',
-    bio: bmuBio,
+    bio: {
+      az: bmuBio,
+      en: 'Baku Engineering University (BEU) was established on November 8, 2016, by decree of the President of Azerbaijan to improve engineering and technology education and train highly qualified specialists. A public legal entity under the Ministry of Science and Education, it is located in Khirdalan. The university offers bachelor’s, master’s, and doctoral programs in engineering, economics, and management, as well as fundamental and applied research. BEU has expanded international cooperation and runs joint double-degree programs with INHA University of South Korea and leading universities in China. Its modern laboratories, technopark, and extensive library give students broad opportunities to combine theory and practice.',
+    },
   },
   'baku-higher-oil-school-bhos': {
     shortName: 'BHOS',
     logo: '/images/bhos-logo.png',
     coverImage: '/images/bhos-campus.jpg',
+    bio: {
+      az: 'Bakı Ali Neft Məktəbi müasir tədris proqramları və ən yeni təhsil texnologiyalarından istifadə etməklə yüksək ixtisaslı mühəndislər hazırlamaq ehtiyacını ödəmək üçün yaradılıb. Məktəb SOCAR-ın Azərbaycanda və xaricdə genişlənən fəaliyyəti və ölkənin digər sənaye sahələri üçün İngilis dili səviyyəsi yüksək olan, müasir təhsil alan mütəxəssislər yetişdirir.',
+      en: 'Baku Higher Oil School was established to meet the growing need of SOCAR, which is expanding its activities in Azerbaijan and abroad, and other industries in the country for highly qualified engineers trained according to modern curricula and using the latest educational technologies, with an advanced level of English.',
+    },
   },
   'ada-university': {
     shortName: 'ADA',
     logo: '/images/ada-pfp.png',
     coverImage: '/images/ada-banner.jpg',
+    bio: {
+      az: 'Bakı şəhərində (Əhməd bəy Ağaoğlu küçəsi 61, "Dədə Qorqud" parkının yaxınlığında) yerləşən dövlət ali təhsil müəssisəsidir. 6 mart 2006-cı ildə Azərbaycan Diplomatik Akademiyası kimi təsis edilib, 13 yanvar 2014-cü ildə isə Azərbaycan İnformasiya Texnologiyaları Universiteti ilə birləşdirilərək ADA Universiteti yaradılıb. Rektoru Hafiz Paşayevdir. 2009-cu ildən magistratura, 2011-ci ildən isə bakalavriat pilləsi üzrə təhsil verir. Universitetin nəzdində müxtəlif institut və fakültələr, eləcə də 2022/2023-cü tədris ilindən fəaliyyət göstərən Qazax Mərkəzi mövcuddur.',
+      en: 'ADA University is a public higher-education institution located in Baku at 61 Ahmadbey Aghaoglu Street, near Dede Gorgud Park. It was established as the Azerbaijan Diplomatic Academy on March 6, 2006, and became ADA University after merging with Azerbaijan University of Information Technology on January 13, 2014. It is led by Rector Hafiz Pashayev and has offered master’s education since 2009 and bachelor’s education since 2011. The university includes institutes and faculties as well as the Gazakh Center, operating since the 2022/2023 academic year.',
+    },
+  },
+  'academy-of-public-administration-under-the-president-of-the-republic-of-azerbaijan': {
+    name: 'Academy of Public Administration under the President of the Republic of Azerbaijan',
+    displayName: 'Azərbaycan Respublikasının Prezidenti yanında Dövlət İdarəçilik Akademiyası',
+    shortName: 'DİA',
+    logo: '/images/dia-pfp.jpg',
+    coverImage: '/images/dia-banner.jpg',
+    foundedYear: '1999',
+    location: 'Bakı, Azərbaycan',
+    bio: {
+      az: 'Azərbaycan Respublikasının Prezidenti yanında Dövlət İdarəçilik Akademiyası (DİA) 3 yanvar 1999-cu ildə Ulu Öndər Heydər Əliyevin fərmanı ilə dövlət idarəçiliyi sahəsində peşəkar kadrlar hazırlamaq məqsədilə yaradılmışdır. Akademiya fəaliyyətə başladığı gündən etibarən Azərbaycanın siyasi, inzibati və iqtisadi idarəetmə sisteminin müasir standartlara uyğun inkişafına mühüm töhfələr verir. Burada bakalavriat, magistratura və doktorantura pillələri üzrə təhsil Bolonya prosesinin tələblərinə uyğun təşkil olunmuşdur. Eyni zamanda, DİA dövlət qulluqçularının və rəhbər kadrların peşəkarlıq səviyyəsinin artırılması və yenidən hazırlanması üzrə ölkənin əsas elmi-metodik mərkəzi kimi fəaliyyət göstərir. Bu gün Akademiya beynəlxalq əlaqələrini genişləndirərək dövlət idarəçiliyi və davamlı inkişaf sahəsində regionun nüfuzlu ali təhsil ocaqlarından biri hesab olunur.',
+      en: 'The Academy of Public Administration under the President of the Republic of Azerbaijan (APA) was established on January 3, 1999, by decree of National Leader Heydar Aliyev to train professional personnel in public administration. Since its founding, the Academy has made an important contribution to the development of Azerbaijan’s political, administrative, and economic governance systems in line with modern standards. Education at the bachelor’s, master’s, and doctoral levels is organized in accordance with the requirements of the Bologna Process. APA is also the country’s principal scientific and methodological center for advancing the professional qualifications and retraining of civil servants and senior executives. Today, the Academy continues to expand its international ties and is regarded as one of the region’s leading higher-education institutions in public administration and sustainable development.',
+    },
+  },
+  'academy-of-the-ministry-of-emergency-situations': {
+    name: 'Academy of the Ministry of Emergency Situations',
+    displayName: 'Fövqəladə Hallar Nazirliyinin Akademiyası',
+    shortName: 'FHNA',
+    logo: '/images/fhna-pfp.png',
+    coverImage: '/images/fhna-banner.jpg',
+    foundedYear: '2008',
+    location: 'Bakı, Azərbaycan',
+    bio: {
+      az: 'Azərbaycan Respublikası Fövqəladə Hallar Nazirliyinin Akademiyası Fövqəladə Hallar Nazirliyi (FHN) üçün xüsusi ixtisaslı ali təhsilli kadrlar hazırlayan, əlavə təhsil və elmi-tədqiqat işləri aparan xüsusi təyinatlı dövlət ali təhsil müəssisəsidir. Akademiya Prezident İlham Əliyevin 2 iyun 2008-ci il tarixli Sərəncamı ilə yaradılmışdır və rəisi general-mayor Baba Salayevdir.',
+      en: 'The Academy of the Ministry of Emergency Situations of the Republic of Azerbaijan is a specialized state higher-education institution that trains specially qualified higher-education personnel for the Ministry of Emergency Situations (MES), and carries out continuing education and scientific research. The Academy was established by decree of President Ilham Aliyev dated June 2, 2008, and is headed by Major General Baba Salayev.',
+    },
   },
   'azerbaijan-medical-university': {
     name: 'Azerbaijan Medical University',
@@ -62,7 +106,10 @@ const overrides: Record<string, Partial<UniversityCatalogEntry>> = {
     coverImage: '/images/atu-banner.jpg',
     foundedYear: '1919',
     location: 'Bakı, Azərbaycan',
-    bio: atuBio,
+    bio: {
+      az: atuBio,
+      en: 'Azerbaijan Medical University is a higher-education institution specializing in medicine. Its history began with the establishment of the medical faculty of Baku State University in 1919, and it became an independent medical institute in June 1930. During World War II (1941–1944), it continued classes without interruption and trained 2,082 physicians. In 1957 the institute was named after prominent public figure, physician, and writer Nariman Narimanov; it was granted university status in February 1991.',
+    },
   },
   'azerbaijan-institute-of-theology': {
     name: 'Azerbaijan Institute of Theology',
@@ -71,7 +118,10 @@ const overrides: Record<string, Partial<UniversityCatalogEntry>> = {
     logo: '/images/azerbaijan-theology-institute-pfp.png',
     coverImage: '/images/azerbaijan-theology-institute-banner.jpg',
     location: 'Bakı, Azərbaycan',
-    bio: theologyInstituteBio,
+    bio: {
+      az: theologyInstituteBio,
+      en: 'The Azerbaijan Institute of Theology is a higher-education institution located at 29 Mohammad Nakhchivani Street in Baku and led by Rector Aqil Shiriniov. It offers doctoral education and, in December 2023, decided to establish the adjacent Baku Theology College. Its library holds about 14,000 books in Azerbaijani, Russian, English, Turkish, Arabic, and Persian. The institute publishes the journals “Religious Studies” and “Theology” and the newspapers “Bulletin” and “Theologian”; students may participate in international exchange programs such as Erasmus and Mevlana.',
+    },
   },
   'azerbaijan-state-oil-and-industry-university': {
     name: 'Azerbaijan State Oil and Industry University',
@@ -81,7 +131,10 @@ const overrides: Record<string, Partial<UniversityCatalogEntry>> = {
     coverImage: '/images/adnsu-banner.jpg',
     foundedYear: '1920',
     location: 'Bakı, Azərbaycan',
-    bio: adnsuBio,
+    bio: {
+      az: adnsuBio,
+      en: 'Azerbaijan State University of Oil and Industry (ASOIU), founded on November 16, 1920, is one of the oldest and leading technical higher-education institutions in the South Caucasus. Located at 20 Azadlig Avenue in Baku, the university is currently led by Rector Rufat Azizov and has more than 15,000 students across seven faculties.',
+    },
   },
   'azerbaijan-state-university-of-economics-unec': {
     name: 'Azerbaijan State University of Economics (UNEC)',
@@ -91,7 +144,10 @@ const overrides: Record<string, Partial<UniversityCatalogEntry>> = {
     coverImage: '/images/unec-banner.jpg',
     foundedYear: '1930',
     location: 'Bakı, Azərbaycan',
-    bio: unecBio,
+    bio: {
+      az: unecBio,
+      en: 'Azerbaijan State University of Economics (UNEC), founded in 1930, is one of the largest economics-focused higher-education institutions in the South Caucasus. Its main teaching building is at 6 Istiglaliyyat Street in Baku. Professor Adalat Muradov has served as rector since 2014, and more than 16,000 students study at the university.',
+    },
   },
   'azerbaijan-technical-university': {
     name: 'Azerbaijan Technical University',
@@ -101,7 +157,10 @@ const overrides: Record<string, Partial<UniversityCatalogEntry>> = {
     coverImage: '/images/aztu-banner.jpg',
     foundedYear: '1950',
     location: 'Bakı, Azərbaycan',
-    bio: aztuBio,
+    bio: {
+      az: aztuBio,
+      en: 'Azerbaijan Technical University (AzTU), founded in 1950, is a leading public higher-education institution whose roots go back to a technical school opened in Baku in 1887. Expanded as Baku Polytechnic Institute in 1920, it was reorganized as Azerbaijan Polytechnic Institute in 1950 and became a university in 1991 after Azerbaijan regained independence. Located in Baku and led by Professor Vilayat Valiyev, it has more than 10,000 students across bachelor’s, master’s, and doctoral levels. AzTU prepares engineers and specialists in strategic fields including information technology, energy, transport, mechanical engineering, metallurgy, and economics.',
+    },
   },
   'azerbaijan-university': {
     name: 'Azerbaijan University',
@@ -111,7 +170,10 @@ const overrides: Record<string, Partial<UniversityCatalogEntry>> = {
     coverImage: '/images/au-banner.jpg',
     foundedYear: '1991',
     location: 'Bakı, Azərbaycan',
-    bio: auBio,
+    bio: {
+      az: auBio,
+      en: 'Azerbaijan University, founded in 1991, was the country’s first private higher-education institution and helped establish private higher education in Azerbaijan. Granted university status in 1993, it is located in Baku and offers bachelor’s, master’s, and doctoral programs in business and economics, humanities, and information and communication technologies. Instruction is offered in Azerbaijani and English, and the university participates actively in international exchange and dual-diploma programs. Since 2017 it has been led by Doctor of Philology Saadat Aliyeva.',
+    },
   },
 };
 
@@ -123,13 +185,37 @@ const names = [...new Set(
 
 export const universitiesCatalog: UniversityCatalogEntry[] = names.map((name) => {
   const slug = educationOptionId(name);
+  const override = overrides[slug];
   return {
     id: slug,
     slug,
     name,
-    ...overrides[slug],
+    ...override,
+    // Convention: new universities should get an explicit, reviewed az/en entry in overrides.
+    // This generic fallback keeps older catalog entries renderable while the data is completed.
+    bio: override?.bio ?? {
+      az: `${override?.displayName ?? name} Azərbaycan ali təhsil müəssisəsidir.`,
+      en: `${override?.name ?? name} is a higher-education institution in Azerbaijan.`,
+    },
   };
 });
+
+export function getLocalizedUniversityBio(bio: UniversityBio, culture: string): string {
+  const locale = culture.split('-')[0].toLowerCase();
+  return bio[locale] ?? bio.az;
+}
+
+export function validateUniversityBios(entries: UniversityCatalogEntry[]) {
+  for (const entry of entries) {
+    for (const locale of SUPPORTED_BIO_LOCALES) {
+      if (!entry.bio?.[locale]?.trim()) {
+        throw new Error(`University "${entry.slug}" is missing bio.${locale}`);
+      }
+    }
+  }
+}
+
+validateUniversityBios(universitiesCatalog);
 
 export function universityBySlug(slug: string) {
   return universitiesCatalog.find((university) => university.slug === slug);

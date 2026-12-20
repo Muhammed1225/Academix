@@ -1,4 +1,4 @@
-import { useT, tr, trParts } from '../i18n';
+import { useI18n, useT, tr, trParts } from '../i18n';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
@@ -8,8 +8,7 @@ import { Avatar, Icon, SectionHeader, Tag, cx } from '../components/ui';
 import { saveProfile } from '../authService';
 import { universityOptionId } from '../data/educationOptions';
 import { useColleges, useCollegesLoaded } from '../catalogStore';
-import bhosInfo from '../../data/bhosinfo.txt?raw';
-import { universityBySlug } from '../data/universitiesCatalog';
+import { getLocalizedUniversityBio, universityBySlug } from '../data/universitiesCatalog';
 import type { College, Post } from '../data/types';
 import { useApp } from '../store';
 
@@ -196,6 +195,7 @@ function SuggestedConnection({ mentor }: { mentor: College['mentors'][number] })
 
 export default function CollegeHubPage() {
   const t = useT();
+  const culture = useI18n((state) => state.culture);
   const { collegeId } = useParams();
   const colleges = useColleges();
   const collegesLoaded = useCollegesLoaded();
@@ -256,9 +256,9 @@ export default function CollegeHubPage() {
     { id: 'majors', get label() { return tr('Majors Directory'); }, count: college.majorCount },
     { id: 'gallery', get label() { return tr('Gallery'); } },
   ];
-  const about = catalogUniversity.slug === 'baku-higher-oil-school-bhos'
-    ? bhosInfo.replace(/\s+/g, ' ').trim()
-    : catalogUniversity.bio ?? college.description;
+  const about = catalogUniversity.bio
+    ? getLocalizedUniversityBio(catalogUniversity.bio, culture)
+    : college.description;
   const name = tr(catalogUniversity.displayName ?? catalogUniversity.name);
   const heroImage = catalogUniversity.coverImage ?? college.heroImage;
   const logo = catalogUniversity.logo;

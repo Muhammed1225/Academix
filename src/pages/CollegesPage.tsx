@@ -221,23 +221,7 @@ function UniversityListingCard({
 }) {
   const studentCount = college?.stats.find((stat) => stat.label === 'Student Body')?.value;
   const catalogEntry = universityByName(university);
-  const coverImage = catalogEntry?.slug === 'baku-state-university'
-    ? '/images/bdu-banner.jpg'
-    : catalogEntry?.slug === 'baku-engineering-university'
-      ? '/images/bmu-banner.jpg'
-      : catalogEntry?.slug === 'azerbaijan-medical-university'
-        ? '/images/atu-banner.jpg'
-        : catalogEntry?.slug === 'azerbaijan-institute-of-theology'
-          ? '/images/azerbaijan-theology-institute-banner.jpg'
-          : catalogEntry?.slug === 'azerbaijan-state-oil-and-industry-university'
-            ? '/images/adnsu-banner.jpg'
-            : catalogEntry?.slug === 'azerbaijan-state-university-of-economics-unec'
-              ? '/images/unec-banner.jpg'
-              : catalogEntry?.slug === 'azerbaijan-technical-university'
-                ? '/images/aztu-banner.jpg'
-                : catalogEntry?.slug === 'azerbaijan-university'
-                  ? '/images/au-banner.jpg'
-                  : college?.heroImage;
+  const coverImage = catalogEntry?.coverImage ?? college?.heroImage;
 
   return (
     <button
@@ -247,7 +231,7 @@ function UniversityListingCard({
       className={`card group overflow-hidden text-left transition hover:-translate-y-0.5 hover:shadow-float ${selected ? 'ring-2 ring-secondary' : ''}`}
     >
       <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-primary-container via-secondary/80 to-[#86c7ce]">
-        {college ? (
+        {coverImage ? (
           <img src={coverImage} alt={tr('{p0} campus', { p0: tr(university) })} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
         ) : (
           <>
