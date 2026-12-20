@@ -28,11 +28,6 @@ const bduBio = 'Bakı Dövlət Universiteti (BDU) 1 sentyabr 1919-ci ildə Azər
 const bmuBio = 'Bakı Mühəndislik Universiteti (BMU) 8 noyabr 2016-cı ildə Azərbaycan Respublikası Prezidentinin Sərəncamı ilə mühəndis texnologiyalarının tədrisini təkmilləşdirmək və bu sahədə yüksək ixtisaslı kadrlar hazırlamaq məqsədilə yaradılıb. Azərbaycan Respublikası Elm və Təhsil Nazirliyinin tabeliyində publik hüquqi şəxs kimi fəaliyyət göstərən bu ali təhsil ocağı Xırdalan şəhərində yerləşir. Universitet bakalavriat, magistratura və doktorantura səviyyələri üzrə mühəndis, iqtisadçı və idarəetmə kadrlarının hazırlığını, həmçinin fundamental və tətbiqi elmi tədqiqatları həyata keçirir. BMU beynəlxalq əlaqələrini genişləndirərək Cənubi Koreyanın İNHA və Çinin nüfuzlu universitetləri ilə birgə ikili diplom proqramları icra edir. Müasir laboratoriyalar, texnopark və zəngin kitabxana ilə təchiz olunmuş universitet şəhərciyi tələbələrin həm nəzəri, həm də praktiki biliklərə yiyələnməsi üçün geniş imkanlar yaradır. Qısa müddətdə böyük uğurlar qazanan universitet nüfuzlu beynəlxalq reytinq cədvəllərində, o cümlədən QS Dünya Universitetləri Reytinqində yer alaraq ölkənin aparıcı texniki ali məktəblərindən birinə çevrilib.';
 
 const adauBio = 'Azərbaycan Dövlət Aqrar Universiteti Gəncə şəhərində fəaliyyət göstərən dövlət ali təhsil müəssisəsidir və ölkədə aqrar sektor üçün mütəxəssis hazırlayan əsas ixtisaslaşmış universitetdir. Onun tarixi 1920-ci ildə Bakı Politexnik İnstitutunda kənd təsərrüfatı fakültəsinin yaradılması ilə başlayır; müstəqil Azərbaycan Kənd Təsərrüfatı İnstitutu 1929-cu ildə təsis edilmiş, 1931-ci ildə Gəncəyə köçürülmüşdür. Universitet 1991-ci ildə akademiya statusu almış, 2009-cu ildən indiki adını daşıyır. Tədris və tədqiqat fəaliyyəti aqronomluq, zootexniklik və aqrar elmləri əhatə edir; tərkibində müasir ferma kompleksi və İnnovasiyalar Mərkəzi fəaliyyət göstərir. Məqaləyə görə, 20-dən çox ölkənin ali məktəbləri ilə əməkdaşlıq edir, tələbə-müəllim mübadiləsi aparır və beynəlxalq reytinqlərdə yer alır.';
-const adpuBio = 'Azərbaycan Dövlət Pedaqoji Universiteti Bakıda yerləşən dövlət ali təhsil müəssisəsidir və müəllim kadrlarının hazırlanmasında ixtisaslaşıb. Tarixi 1921-ci ildə Azərbaycan Pedaqoji İnstitutunun yaradılmasına gedib çıxır; 1991-ci ildə universitet statusu alıb, 2015-ci ildə Azərbaycan Müəllimlər İnstitutu ona birləşdirilib. Universitetin pedaqoji kolleci və ölkənin müxtəlif bölgələrində filialları fəaliyyət göstərir.';
-const azmiuBio = 'Azərbaycan Memarlıq və İnşaat Universiteti (AzMİU) Bakıda memarlıq, inşaat və mühəndislik istiqamətləri üzrə kadr hazırlayan dövlət ali məktəbidir. Tarixi 1920-ci ildə Bakı Politexnik İnstitutunda yaradılmış inşaat fakültəsindən başlayır; müstəqil institut 1975-ci ildə yaradılıb, universitet statusu 1992-ci ildə verilib və indiki adı 2000-ci ildən işlənir. Universitetin üç tədris korpusu, tələbə şəhərciyi, kitabxanası və elmi-tədqiqat bölməsi var.';
-const bsuBio = 'Bakı Slavyan Universiteti Bakıda yerləşən dövlət ali təhsil müəssisəsidir. Onun tarixi 1946-cı ildə yaradılmış M. F. Axundov adına Azərbaycan Dövlət Müəllimlər İnstitutundan başlayır. Universitet slavyan-german dilləri, ədəbiyyat, tarix, mədəniyyət və beynəlxalq münasibətlər üzrə mütəxəssislər hazırlayır; xarici universitetlərlə tələbə mübadiləsi və tədris-mədəni əməkdaşlıq əlaqələri saxlayır.';
-const aduBio = 'Azərbaycan Dillər Universiteti Bakıda yerləşən dövlət ali təhsil müəssisəsidir və xarici dillərin tədrisi, dil müəllimləri və mütəxəssislərin hazırlanması üzrə ixtisaslaşıb. Tarixi 1936/1937-ci illərdə Azərbaycan Pedaqoji İnstitutunda Xarici dillər kafedrasının yaradılması ilə başlayır; 1948/1949-cu tədris ilində həmin fakültənin bazasında Pedaqoji Xarici Dillər İnstitutu yaradılıb. Sonrakı dövrdə bu təhsil istiqaməti indiki universitetdə davam etdirilib.';
-const bmaBio = 'Üzeyir Hacıbəyli adına Bakı Musiqi Akademiyası Bakıda fəaliyyət göstərən dövlət ali musiqi təhsili müəssisəsidir. Akademiya 1922-ci ildə yaradılıb; onun tarixi 1895-ci ildən fəaliyyət göstərən musiqi təhsil ocağı və 1920-ci ildə yaranmış Azərbaycan Dövlət Konservatoriyası ilə bağlıdır. Burada peşəkar musiqi mütəxəssisləri hazırlanır, tərkibində Musiqi Kolleci fəaliyyət göstərir. Akademiyanın erkən tədris ənənələrində Moskva və Odessa konservatoriyalarının məzunları da iştirak edib.';
 
 const overrides: Record<string, Partial<UniversityCatalogEntry>> = {
   'baku-state-university': {
@@ -283,66 +278,6 @@ const overrides: Record<string, Partial<UniversityCatalogEntry>> = {
     bio: {
       az: adauBio,
       en: 'Azerbaijan State Agricultural University (ADAU) is a public higher-education institution in Ganja, specializing in training professionals for the agricultural sector. Its history began with the establishment of an agriculture faculty at Baku Polytechnic Institute in 1920; the independent Azerbaijan Agricultural Institute was founded in 1929 and moved to Ganja in 1931. It became an academy in 1991 and took its current name in 2009. Its teaching and research cover agronomy, animal science, and agricultural sciences, with a modern farm complex and Innovation Center. The Azerbaijani Wikipedia article reports cooperation with universities in more than 20 countries, student and staff exchanges, and participation in international rankings.',
-    },
-  },
-  'azerbaijan-state-pedagogical-university': {
-    name: 'Azerbaijan State Pedagogical University',
-    displayName: 'Azərbaycan Dövlət Pedaqoji Universiteti',
-    shortName: 'ADPU',
-    logo: '/images/azerbaijan-state-pedagogical-university-logo.jpg',
-    foundedYear: '1921',
-    location: 'Bakı, Azərbaycan',
-    bio: {
-      az: adpuBio,
-      en: 'Azerbaijan State Pedagogical University is a public higher-education institution in Baku specializing in teacher education. Its history began with the establishment of the Azerbaijan Pedagogical Institute in 1921; it received university status in 1991, and the Azerbaijan Teachers Institute joined it in 2015. The university also operates a pedagogical college and branches in several regions of Azerbaijan.',
-    },
-  },
-  'azerbaijan-university-of-architecture-and-construction': {
-    name: 'Azerbaijan University of Architecture and Construction',
-    displayName: 'Azərbaycan Memarlıq və İnşaat Universiteti',
-    shortName: 'AzMİU',
-    logo: '/images/azerbaijan-university-of-architecture-and-construction-logo.png',
-    foundedYear: '1920',
-    location: 'Bakı, Azərbaycan',
-    bio: {
-      az: azmiuBio,
-      en: 'Azerbaijan University of Architecture and Construction (AzMİU) is a public higher-education institution in Baku that trains specialists in architecture, construction, and engineering. Its history began with a construction faculty at Baku Polytechnic Institute in 1920; an independent institute was established in 1975, university status followed in 1992, and it received its current name in 2000. The university has three teaching buildings, a student campus, a library, and a research division.',
-    },
-  },
-  'baku-slavic-university': {
-    name: 'Baku Slavic University',
-    displayName: 'Bakı Slavyan Universiteti',
-    shortName: 'BSU',
-    foundedYear: '1946',
-    location: 'Bakı, Azərbaycan',
-    bio: {
-      az: bsuBio,
-      en: 'Baku Slavic University is a public higher-education institution in Baku. Its history begins with the M. F. Akhundov Azerbaijan State Teachers Institute, established in 1946. The university trains specialists in Slavic and Germanic languages, literature, history, culture, and international relations, and maintains student-exchange and academic-cultural ties with universities abroad.',
-    },
-  },
-  'azerbaijan-university-of-languages': {
-    name: 'Azerbaijan University of Languages',
-    displayName: 'Azərbaycan Dillər Universiteti',
-    shortName: 'ADU',
-    logo: '/images/azerbaijan-university-of-languages-logo.png',
-    foundedYear: '1937',
-    location: 'Bakı, Azərbaycan',
-    bio: {
-      az: aduBio,
-      en: 'Azerbaijan University of Languages is a public higher-education institution in Baku specializing in foreign-language teaching and the preparation of language teachers and specialists. Its history began with the creation of a foreign-languages department at the Azerbaijan Pedagogical Institute in 1936/1937; a Pedagogical Institute of Foreign Languages was established on that faculty’s basis in 1948/1949. This educational tradition continues at the present university.',
-    },
-  },
-  'baku-music-academy-named-after-uzeyir-hajibeyli': {
-    name: 'Baku Music Academy named after Uzeyir Hajibeyli',
-    displayName: 'Üzeyir Hacıbəyli adına Bakı Musiqi Akademiyası',
-    shortName: 'BMA',
-    logo: '/images/baku-music-academy-named-after-uzeyir-hajibeyli-logo.png',
-    coverImage: '/images/baku-music-academy-named-after-uzeyir-hajibeyli-banner.jpg',
-    foundedYear: '1922',
-    location: 'Bakı, Azərbaycan',
-    bio: {
-      az: bmaBio,
-      en: 'Baku Music Academy named after Uzeyir Hajibeyli is a public higher music-education institution in Baku. Established in 1922, it builds on earlier music education in the city, including a school active from 1895 and the Azerbaijan State Conservatory founded in 1920. The Academy trains professional music specialists and includes a Music College. Its early teaching tradition also involved graduates of the Moscow and Odesa conservatories.',
     },
   },
 };
