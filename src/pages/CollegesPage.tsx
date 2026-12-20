@@ -37,7 +37,7 @@ function UniversityCard({ university, college }: { university: string; college?:
   const averageAdmissionPoints = admissionPointAverages.length
     ? String(Math.round(admissionPointAverages.reduce((total, points) => total + points, 0) / admissionPointAverages.length))
     : '—';
-  const campusImage = college ? (
+  const campusImage = college?.heroImage ? (
     <img
       src={college.heroImage}
       alt={tr('{p0} campus', { p0: tr(university) })}

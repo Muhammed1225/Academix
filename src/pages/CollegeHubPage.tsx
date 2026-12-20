@@ -148,7 +148,7 @@ function UniversityNewsSection({ college, posts }: { college: College; posts: Po
 
 function UniversityGallerySection({ college, posts }: { college: College; posts: Post[] }) {
   const photos = [
-    { src: college.heroImage, alt: tr('{p0} campus', { p0: tr(college.name) }) },
+    ...(college.heroImage ? [{ src: college.heroImage, alt: tr('{p0} campus', { p0: tr(college.name) }) }] : []),
     ...posts
       .flatMap((post) => post.universityId === college.id && post.image
         ? [{ src: post.image.src, alt: post.title ?? tr('{p0} community photo', { p0: tr(college.shortName) }) }]
@@ -268,18 +268,24 @@ export default function CollegeHubPage() {
     <div className="space-y-6">
       <section className="card overflow-hidden">
         <div className="relative h-56 sm:h-72">
-          <img src={heroImage} alt={name} className="h-full w-full object-cover" />
+          {heroImage ? (
+            <img src={heroImage} alt={name} className="h-full w-full object-cover" />
+          ) : (
+            <div className="flex h-full items-center justify-center bg-gradient-to-br from-primary-container via-secondary/80 to-[#86c7ce]">
+              <Icon name="account_balance" className="!text-7xl text-white/90" />
+            </div>
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-primary/70 via-primary/10 to-transparent" />
           <div className="absolute right-4 top-4 flex flex-wrap justify-end gap-2">
             <span className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-semibold text-secondary">
               <Icon name="verified" fill className="!text-[15px] text-on-tertiary-container" /> {tr('Verified Campus Network')}
             </span>
           </div>
-          <h1 className="absolute bottom-5 left-5 right-5 font-headline text-3xl font-bold text-white drop-shadow-sm sm:left-56 sm:text-4xl">{name}</h1>
+          <h1 className="absolute bottom-5 left-5 right-5 font-headline text-3xl font-bold text-white drop-shadow-sm sm:left-40 sm:text-4xl">{name}</h1>
         </div>
-        <div className="relative flex flex-col gap-4 px-5 pb-5 pt-4 sm:flex-row sm:items-end sm:pl-56">
+        <div className="relative flex flex-col gap-4 px-5 pb-5 pt-4 sm:flex-row sm:items-end sm:pl-40">
           {logo && (
-            <span className="absolute -top-14 left-5 hidden h-28 w-48 overflow-hidden rounded-xl border-4 border-white bg-white p-0 shadow-header sm:flex">
+            <span className="absolute -top-14 left-5 hidden h-28 w-28 overflow-hidden rounded-xl border-4 border-white bg-white p-2 shadow-header sm:flex">
               <img
                 src={logo}
                 alt={tr('{p0} logo', { p0: name })}

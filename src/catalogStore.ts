@@ -574,6 +574,33 @@ const adbtiaCollegeFallback: ApiCollege = {
   saved: false,
 };
 
+const adauCollegeFallback: ApiCollege = {
+  id: 'azerbaijan-state-agricultural-university',
+  name: 'Azərbaycan Dövlət Aqrar Universiteti',
+  shortName: 'ADAU',
+  universityId: 'azerbaijan-state-agricultural-university',
+  location: 'Gəncə, Azərbaycan',
+  founded: 'Founded 1920',
+  kind: 'Public university',
+  heroImage: '/images/azerbaijan-state-agricultural-university-banner.jpg',
+  description: '',
+  mentorCount: 0,
+  questionCount: 0,
+  majorCount: 0,
+  address: 'Gəncə, Azərbaycan',
+  stats: [],
+  mentors: [],
+  discussions: [],
+  deadlines: [],
+  checklist: [],
+  salaries: [],
+  employers: [],
+  similar: [],
+  majorCategories: [],
+  majors: [],
+  saved: false,
+};
+
 type ApiMentorProfile = Omit<MentorProfile, 'posts' | 'reviews'> & {
   userId?: string;
   collegeId?: string;
@@ -725,7 +752,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
       };
     });
     const remappedIds = new Set(remappedApiColleges.map((college) => college.id));
-    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback, aztuCollegeFallback, auCollegeFallback, bduCollegeFallback, bmuCollegeFallback, diaCollegeFallback, fhnaCollegeFallback, dsxCollegeFallback, dgkaCollegeFallback, aesmaCollegeFallback, akuCollegeFallback, amkCollegeFallback, adraCollegeFallback, adbtiaCollegeFallback].filter((college) => !remappedIds.has(college.id));
+    const fallbacks = [adaCollegeFallback, atuCollegeFallback, theologyInstituteCollegeFallback, adnsuCollegeFallback, unecCollegeFallback, aztuCollegeFallback, auCollegeFallback, bduCollegeFallback, bmuCollegeFallback, diaCollegeFallback, fhnaCollegeFallback, dsxCollegeFallback, dgkaCollegeFallback, aesmaCollegeFallback, akuCollegeFallback, amkCollegeFallback, adraCollegeFallback, adbtiaCollegeFallback, adauCollegeFallback].filter((college) => !remappedIds.has(college.id));
     for (const fallback of fallbacks) {
       const catalogEntry = universitiesCatalog.find((entry) => entry.slug === fallback.id);
       if (catalogEntry) {
