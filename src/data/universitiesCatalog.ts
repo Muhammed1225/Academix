@@ -30,6 +30,32 @@ const bmuBio = 'Bakı Mühəndislik Universiteti (BMU) 8 noyabr 2016-cı ildə A
 const adauBio = 'Azərbaycan Dövlət Aqrar Universiteti Gəncə şəhərində fəaliyyət göstərən dövlət ali təhsil müəssisəsidir və ölkədə aqrar sektor üçün mütəxəssis hazırlayan əsas ixtisaslaşmış universitetdir. Onun tarixi 1920-ci ildə Bakı Politexnik İnstitutunda kənd təsərrüfatı fakültəsinin yaradılması ilə başlayır; müstəqil Azərbaycan Kənd Təsərrüfatı İnstitutu 1929-cu ildə təsis edilmiş, 1931-ci ildə Gəncəyə köçürülmüşdür. Universitet 1991-ci ildə akademiya statusu almış, 2009-cu ildən indiki adını daşıyır. Tədris və tədqiqat fəaliyyəti aqronomluq, zootexniklik və aqrar elmləri əhatə edir; tərkibində müasir ferma kompleksi və İnnovasiyalar Mərkəzi fəaliyyət göstərir. Məqaləyə görə, 20-dən çox ölkənin ali məktəbləri ilə əməkdaşlıq edir, tələbə-müəllim mübadiləsi aparır və beynəlxalq reytinqlərdə yer alır.';
 
 const overrides: Record<string, Partial<UniversityCatalogEntry>> = {
+  'police-academy-of-azerbaijan': {
+    name: 'Police Academy of Azerbaijan',
+    displayName: 'Daxili İşlər Nazirliyinin Polis Akademiyası',
+    shortName: 'PAA',
+    logo: '/images/paa-pfp.jpg',
+    coverImage: '/images/paa-banner.jpg',
+    foundedYear: '1921',
+    location: 'Bakı, Şüvəlan qəsəbəsi',
+    bio: {
+      az: 'Azərbaycan Respublikası Daxili İşlər Nazirliyinin Polis Akademiyası daxili işlər orqanları üçün ali təhsilli zabit kadrları hazırlayan xüsusi təyinatlı dövlət ali təhsil müəssisəsidir. Əsası 1921-ci ildə milis məktəbi kimi qoyulan bu təhsil ocağı 1992-ci ildən etibarən Polis Akademiyası statusu ilə fəaliyyətini davam etdirir. Bakı şəhərinin Şüvəlan qəsəbəsində yerləşən akademiyada bakalavriat, magistratura və doktorantura pillələri üzrə yüksəkixtisaslı hüquqşünaslar və informasiya təhlükəsizliyi mütəxəssisləri yetişdirilir. Təhsilini müvəffəqiyyətlə başa vuran məzunlara ali təhsil diplomu ilə yanaşı, "polis leytenantı" xüsusi rütbəsi verilərək daxili işlər orqanlarında müvafiq vəzifələrə təyin olunurlar.',
+      en: 'The Police Academy of the Ministry of Internal Affairs of the Republic of Azerbaijan is a specialized state higher-education institution that trains highly educated officer personnel for internal affairs bodies. Established as a militia school in 1921, it has operated as the Police Academy since 1992. Located in the Shuvilan settlement of Baku, the Academy trains highly qualified lawyers and information-security specialists at bachelor’s, master’s, and doctoral levels. Graduates who complete their studies successfully receive a higher-education diploma and the special rank of police lieutenant, after which they are appointed to relevant positions in internal affairs bodies.',
+    },
+  },
+  'baku-business-university': {
+    name: 'Baku Business University',
+    displayName: 'Bakı Biznes Universiteti',
+    shortName: 'BBU',
+    logo: '/images/bbu-pfp.png',
+    coverImage: '/images/bbu-banner.jpg',
+    foundedYear: '1993',
+    location: 'Bakı, Azərbaycan',
+    bio: {
+      az: '1993-cü ildə təsis edilmiş Bakı Biznes Universiteti iqtisadiyyat, biznes və idarəetmə sahələri üzrə yüksəkixtisaslı mütəxəssislər hazırlayan nüfuzlu özəl ali təhsil müəssisəsidir. Universitetdə bakalavriat, magistratura və doktorantura pillələri üzrə müasir əmək bazarının tələblərinə cavab verən tədris proqramları həyata keçirilir. Erasmus+ və Mövlanə kimi beynəlxalq mübadilə proqramlarının fəal iştirakçısı olan bu təhsil ocağı tələbələrə qlobal təcrübə qazanmaq imkanı yaradır. Tədris prosesində nəzəri biliklərlə yanaşı praktiki bacarıqların aşılanmasına xüsusi önəm verilir.',
+      en: 'Founded in 1993, Baku Business University is a prominent private higher-education institution that trains highly qualified specialists in economics, business, and management. The university offers bachelor’s, master’s, and doctoral programs designed to meet the requirements of the modern labor market. As an active participant in international exchange programs such as Erasmus+ and Mevlana, it gives students opportunities to gain global experience. Its teaching process places special emphasis on both theoretical knowledge and practical skills.',
+    },
+  },
   'baku-choreography-academy': {
     logo: '/images/bxa-logo.jpg',
     coverImage: '/images/bxa-banner.jpg',
