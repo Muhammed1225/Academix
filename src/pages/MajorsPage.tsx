@@ -3,6 +3,8 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 
 import { Icon, cx } from '../components/ui';
 import { useColleges, useCollegesLoaded } from '../catalogStore';
+import { majorPassingScore } from '../data/majorScores';
+import { estimatedCutoff } from '../data/admission';
 import type { College } from '../data/types';
 import { tr, useI18n } from '../i18n';
 
@@ -13,6 +15,15 @@ const admissionGroups = [
   { id: 'IV', get name() { return tr('Group IV'); }, get focus() { return tr('Biology & health sciences'); } },
   { id: 'V', get name() { return tr('Group V'); }, get focus() { return tr('Arts & aptitude specialties'); } },
 ] as const;
+
+function ScoreTile({ label, value }: { label: string; value?: number }) {
+  return (
+    <div className="rounded-lg bg-surface-container-low p-2.5">
+      <div className="text-[10px] text-on-surface-variant">{label}</div>
+      <div className="mt-0.5 text-sm font-bold text-secondary">{value ?? '—'}</div>
+    </div>
+  );
+}
 
 function MajorDirectory({ college }: { college: College }) {
   const culture = useI18n((state) => state.culture);
@@ -91,23 +102,31 @@ function MajorDirectory({ college }: { college: College }) {
                 <div className="p-4">
                   <h2 className="font-semibold text-primary">{tr(major.name)}</h2>
                   <p className="mt-1 text-xs text-on-surface-variant">{tr(major.school)}</p>
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <div className="rounded-lg bg-surface-container-low p-2.5">
-                      <div className="text-[10px] text-on-surface-variant">{tr('Allotted slots')}</div>
-                      <div className="mt-0.5 text-sm font-bold text-secondary">
-                        {major.allocatedSeats?.toLocaleString(culture) ?? tr('Not listed')}
+                  {major.admissionScores ? (
+                    <>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <ScoreTile label={tr('State-funded · {p0}', { p0: major.admissionScores.year })} value={major.admissionScores.stateScore} />
+                        <ScoreTile label={tr('Paid · {p0}', { p0: major.admissionScores.year })} value={major.admissionScores.paidScore} />
                       </div>
-                    </div>
-                    <div className="rounded-lg bg-surface-container-low p-2.5">
-                      <div className="text-[10px] text-on-surface-variant">{tr('Estimated points')}</div>
-                      <div className="mt-0.5 text-sm font-bold text-secondary">
-                        {latestScore?.points ?? tr('Not available')}
-                      </div>
-                      {latestScore && (
-                        <div className="text-[10px] text-on-surface-variant">{tr('DIM estimate · {p0}', { p0: latestScore.year })}</div>
+                      {majorPassingScore(major) && (
+                        <p className="mt-2 text-[11px] text-on-surface-variant">
+                          {tr('{p0} estimate:', { p0: major.admissionScores.year + 1 })}{' '}
+                          <strong className="text-secondary">{estimatedCutoff(majorPassingScore(major)!.points, major.admissionScores.stateScore)}</strong>
+                          {major.admissionScores.popular && <span className="ml-1.5 rounded-full bg-secondary-fixed px-2 py-0.5 text-[10px] font-semibold text-secondary">{tr('Popular +{p0}', { p0: major.admissionScores.riskMargin })}</span>}
+                        </p>
                       )}
+                    </>
+                  ) : (
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <div className="rounded-lg bg-surface-container-low p-2.5">
+                        <div className="text-[10px] text-on-surface-variant">{tr('Allotted slots')}</div>
+                        <div className="mt-0.5 text-sm font-bold text-secondary">
+                          {major.allocatedSeats?.toLocaleString(culture) ?? tr('Not listed')}
+                        </div>
+                      </div>
+                      <ScoreTile label={latestScore ? tr('DIM estimate · {p0}', { p0: latestScore.year }) : tr('Estimated points')} value={latestScore?.points} />
                     </div>
-                  </div>
+                  )}
                 </div>
               </article>
             );
@@ -153,7 +172,7 @@ export default function MajorsPage() {
           <p className="eyebrow">{tr(college.name)}</p>
           <h1 className="mt-1 font-headline text-3xl font-semibold text-primary">{tr('Majors Directory')}</h1>
           <p className="mt-1 text-sm text-on-surface-variant">
-            {tr('Browse {p0} academic programs, including allotted seats and estimated admission points.', { p0: college.majorCount })}
+            {tr('Browse {p0} academic programs with last year\'s official DIM passing scores.', { p0: college.majorCount })}
           </p>
         </div>
         <MajorDirectory college={college} />

@@ -208,6 +208,15 @@ export interface Major {
   acceptance: string;
   allocatedSeats?: number;
   dimStyleIllustrativeScores?: { year: number; points: number }[];
+  /** Official DIM passing scores of the latest admission year ("Abituriyent" journal). */
+  admissionScores?: {
+    year: number;
+    stateScore?: number;
+    paidScore?: number;
+    popular: boolean;
+    riskMargin: number;
+    studyForm: 'full-time' | 'part-time';
+  };
   summary: string;
   degree?: string;
   metrics?: MajorMetric[];

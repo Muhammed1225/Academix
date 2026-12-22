@@ -1,9 +1,11 @@
 import { useT, tr, trParts } from '../i18n';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 import { Avatar, Icon, MetricTile } from '../components/ui';
 import UniversityAdmissionCalculator from '../components/UniversityAdmissionCalculator';
+import { MajorPassingScoreLine, PassingScoreNote } from '../components/MajorPassingScores';
+import { majorPassingScore, topMajors } from '../data/majorScores';
 import { isAdmissionPredictionRequest } from '../data/admission';
 import { useColleges } from '../catalogStore';
 import { universities } from '../data/educationOptions';
@@ -31,8 +33,8 @@ function collegeForUniversity(colleges: College[], university: string) {
 
 function UniversityCard({ university, college }: { university: string; college?: College }) {
   const admissionPointAverages = college?.majors.flatMap((major) => {
-    const latestScore = [...(major.dimStyleIllustrativeScores ?? [])].sort((a, b) => b.year - a.year)[0];
-    return latestScore ? [latestScore.points] : [];
+    const score = majorPassingScore(major);
+    return score ? [score.points] : [];
   }) ?? [];
   const averageAdmissionPoints = admissionPointAverages.length
     ? String(Math.round(admissionPointAverages.reduce((total, points) => total + points, 0) / admissionPointAverages.length))
@@ -89,7 +91,7 @@ function UniversityCard({ university, college }: { university: string; college?:
 
 function UniversitySections({ university, college }: { university: string; college?: College }) {
   const posts = useApp((state) => state.posts);
-  const majors = college?.majors.slice(0, 3) ?? [];
+  const majors = college ? topMajors(college.majors, 3) : [];
   const relatedPosts = posts.filter((post) => college && post.universityId === college.id);
   const popularPosts = relatedPosts
     .filter((post) => {
@@ -131,29 +133,14 @@ function UniversitySections({ university, college }: { university: string; colle
       get title() { return tr('Majors'); },
       content: majors.length ? (
         <div className="space-y-1.5">
-          {majors.map((major) => {
-            const scores = [...(major.dimStyleIllustrativeScores ?? [])].sort((a, b) => a.year - b.year);
-            const latest = scores[scores.length - 1];
-            const previous = scores.length > 1 ? scores[scores.length - 2] : latest;
-            const projected = latest
-              ? Math.max(0, Math.min(700, latest.points + (latest.points - (previous?.points ?? latest.points))))
-              : undefined;
-            return (
-              <div key={major.id} className="rounded-lg bg-surface-container-low px-2.5 py-1.5">
-                <span className="block truncate text-[13px] font-semibold text-primary">{tr(major.name)}</span>
-                <span className="block text-[11px] text-on-surface-variant">{tr(major.category)}</span>
-                {latest && projected !== undefined ? (
-                  <div className="mt-1 grid grid-cols-2 gap-1.5 text-[11px]">
-                    <span className="text-on-surface-variant">{tr('{p0} past:', { p0: latest.year })} <strong className="text-primary">{latest.points}</strong></span>
-                    <span className="text-secondary">{tr('{p0} projected:', { p0: latest.year + 1 })} <strong>{projected}</strong></span>
-                  </div>
-                ) : <span className="mt-1 block text-[11px] text-on-surface-variant">{tr('Point requirements unavailable')}</span>}
-              </div>
-            );
-          })}
-          <p className="pt-1 text-[10px] leading-relaxed text-on-surface-variant">
-            {tr('Illustrative DIM-scale estimates out of 700, not official university cutoffs. Projections extend the most recent year-to-year trend.')}
-          </p>
+          {majors.map((major) => (
+            <div key={major.id} className="rounded-lg bg-surface-container-low px-2.5 py-1.5">
+              <span className="block truncate text-[13px] font-semibold text-primary">{tr(major.name)}</span>
+              <span className="block text-[11px] text-on-surface-variant">{tr(major.category)}</span>
+              <MajorPassingScoreLine major={major} />
+            </div>
+          ))}
+          <PassingScoreNote />
         </div>
       ) : <p className="text-sm text-on-surface-variant">{tr('Major information for {p0} is not available yet.', { p0: tr(university) })}</p>,
     },
@@ -271,7 +258,6 @@ function isUniversityName(university: string, value: string) {
 
 export default function CollegesPage() {
   const t = useT();
-  const navigate = useNavigate();
   const colleges = useColleges();
   const location = useLocation();
   const routeState: unknown = location.state;
@@ -501,8 +487,8 @@ export default function CollegesPage() {
                   college={college}
                   selected={normalizeName(university) === normalizeName(selectedUniversity)}
                   onSelect={() => {
-                    const universityEntry = universityByName(university);
-                    if (universityEntry) navigate(`/colleges/${universityEntry.slug}`);
+                    selectUniversity(university);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                 />
               );

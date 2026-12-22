@@ -6,6 +6,8 @@ import { formatDate, useI18n } from './i18n';
 import { toPost, type ApiPost, type Channel } from './contentService';
 import { eventFilterMetadata } from './data/eventFilterMetadata';
 import { getLocalizedUniversityBio, universitiesCatalog, universityByName } from './data/universitiesCatalog';
+import { loadAdmissionPrograms, type AdmissionProgram } from './data/admission';
+import { educationOptionId } from './data/educationOptions';
 import type { College, Discussion, Event, Major, Mentor, MentorProfile, Review } from './data/types';
 
 const loadEvents = async () =>
@@ -1438,6 +1440,45 @@ function toDiscussion(discussion: ApiDiscussion): Discussion & { id: number; myV
   };
 }
 
+/** A DIM programme with its official passing scores, shown as one of the university's majors. */
+function toAdmissionMajor(program: AdmissionProgram): Major {
+  const group = program.professionGroup.replace('Group ', '') as NonNullable<Major['azAdmissionGroup']>;
+  const passingScore = program.stateScore ?? program.paidScore;
+  return {
+    id: program.code,
+    tag: program.code,
+    name: program.name,
+    school: program.studyForm === 'part-time' ? 'Part-time' : 'Full-time',
+    category: program.professionGroup,
+    azAdmissionGroup: group,
+    salary: '',
+    acceptance: '',
+    dimStyleIllustrativeScores: passingScore == null ? [] : [{ year: program.year, points: passingScore }],
+    admissionScores: {
+      year: program.year,
+      stateScore: program.stateScore,
+      paidScore: program.paidScore,
+      popular: program.popular,
+      riskMargin: program.riskMargin,
+      studyForm: program.studyForm,
+    },
+    summary: program.profession ?? '',
+  };
+}
+
+/** Replaces each university's majors with its official DIM programmes, when it has any. */
+function withAdmissionPrograms(colleges: ApiCollege[], programs: AdmissionProgram[]) {
+  const bySlug = new Map<string, Major[]>();
+  for (const program of programs) {
+    const slug = educationOptionId(program.university);
+    bySlug.set(slug, [...(bySlug.get(slug) ?? []), toAdmissionMajor(program)]);
+  }
+  return colleges.map((college) => {
+    const majors = bySlug.get(college.slug ?? college.id);
+    return majors?.length ? { ...college, majors, majorCount: majors.length } : college;
+  });
+}
+
 function toCollege(college: ApiCollege): College {
   return {
     ...college,
@@ -1518,6 +1559,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
   },
 
   reloadColleges: async () => {
+    const programsRequest = loadAdmissionPrograms().catch(() => [] as AdmissionProgram[]);
     const list = await api<{ id: string }[]>('/api/colleges').catch(() => []);
     const colleges = await Promise.all(list.map((item) => api<ApiCollege>(`/api/colleges/${encodeURIComponent(item.id)}`).catch(() => null)));
     const apiColleges = colleges.filter((college): college is ApiCollege => college !== null);
@@ -1547,8 +1589,9 @@ export const useCatalog = create<CatalogState>((set, get) => ({
         fallback.description = catalogEntry.bio ? getLocalizedUniversityBio(catalogEntry.bio, useI18n.getState().culture) : fallback.description;
       }
     }
+    const programs = await programsRequest;
     set({
-      colleges: [...remappedApiColleges, ...fallbacks].map(toCollege),
+      colleges: withAdmissionPrograms([...remappedApiColleges, ...fallbacks], programs).map(toCollege),
       collegesLoaded: true,
     });
   },

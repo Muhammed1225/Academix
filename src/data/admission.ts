@@ -146,14 +146,78 @@ export interface AdmissionPredictionRequest {
   subjectScores: Record<ExamSection, AdmissionSubjectScore[]>;
 }
 
+/**
+ * Admission chance from last year's DIM passing score only:
+ *   P = 1 / (1 + e^(−k·(S − C))) × 100%,   C = C_last year + b
+ * k = 0.08 (±20–30 points around the passing score matter a lot on the 700-point scale);
+ * b = 5 for popular programmes (state-funded passing score of 600 or more), 0 otherwise.
+ * The backend applies the same constants (academix.admission.*).
+ */
+export const ADMISSION_SENSITIVITY = 0.08;
+export const POPULAR_PASSING_SCORE = 600;
+export const POPULAR_RISK_MARGIN = 5;
+
+export function admissionRiskMargin(stateScore?: number | null) {
+  return stateScore != null && stateScore >= POPULAR_PASSING_SCORE ? POPULAR_RISK_MARGIN : 0;
+}
+
+/** C_estimated = C_last year + b, rounded to one decimal. */
+export function estimatedCutoff(passingScore: number, stateScore?: number | null) {
+  return Math.round((passingScore + admissionRiskMargin(stateScore)) * 10) / 10;
+}
+
+/** P(admission) in percent, rounded to one decimal. */
+export function admissionChance(totalScore: number, cutoff: number, sensitivity = ADMISSION_SENSITIVITY) {
+  return Math.round(1000 / (1 + Math.exp(-sensitivity * (totalScore - cutoff)))) / 10;
+}
+
+/** Official passing scores of one programme (GET /api/admissions/programs). */
+export interface AdmissionProgram {
+  code: string;
+  year: number;
+  professionGroup: ProfessionGroup;
+  university: string;
+  universityAz: string;
+  name: string;
+  profession?: string;
+  studyForm: 'full-time' | 'part-time';
+  stateScore?: number;
+  paidScore?: number;
+  popular: boolean;
+  riskMargin: number;
+  estimatedStateCutoff?: number;
+  estimatedPaidCutoff?: number;
+}
+
+export function loadAdmissionPrograms(university?: string) {
+  return api<AdmissionProgram[]>(`/api/admissions/programs${university ? `?university=${encodeURIComponent(university)}` : ''}`);
+}
+
+export interface AdmissionPlaces {
+  passingScore: number;
+  estimatedCutoff: number;
+  probability: number;
+}
+
 export interface AdmissionProgramResult {
   university: string;
   profession: string;
+  majorId?: string;
+  /** Percent (0–100): state-funded places, or paid places when there were no state-funded ones. */
   estimatedProbability?: number;
   historicalAdmissionScore?: { year: number; score: number };
+  professionGroup?: ProfessionGroup;
+  studyForm?: 'full-time' | 'part-time';
+  englishProfession?: string;
+  statePlaces?: AdmissionPlaces;
+  paidPlaces?: AdmissionPlaces;
+  popular?: boolean;
+  riskMargin?: number;
 }
 
 export interface AdmissionPredictionResult {
+  year?: number;
+  sensitivity?: number;
   programs: AdmissionProgramResult[];
 }
 
@@ -165,7 +229,7 @@ export type AdmissionPredictor = (
 export async function predictAdmission(
   request: AdmissionPredictionRequest,
 ): Promise<AdmissionPredictionResult | null> {
-  const result = await api<{ programs: (AdmissionProgramResult & { estimatedProbability?: number })[] }>('/api/admissions/predict', {
+  const result = await api<AdmissionPredictionResult>('/api/admissions/predict', {
     method: 'POST',
     body: {
       ...request,
@@ -175,7 +239,7 @@ export async function predictAdmission(
       },
     },
   });
-  return { programs: result.programs };
+  return { year: result.year, sensitivity: result.sensitivity, programs: result.programs };
 }
 
 export function isAdmissionPredictionRequest(value: unknown): value is AdmissionPredictionRequest {

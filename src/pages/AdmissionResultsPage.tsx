@@ -7,7 +7,9 @@ import {
   isAdmissionPredictionRequest,
   predictAdmission,
   type AdmissionPredictionRequest,
+  type AdmissionPlaces,
   type AdmissionPredictionResult,
+  type AdmissionProgramResult,
 } from '../data/admission';
 
 type SortOrder = 'probability-desc' | 'university' | 'profession';
@@ -55,17 +57,16 @@ export default function AdmissionResultsPage() {
   }, [request]);
 
   const programs = useMemo(() => {
+    // The backend already narrows the list to the chosen university / profession.
     const filtered = (result?.programs ?? []).filter((program) =>
-      (!request?.university || program.university === request.university)
-      && (!request?.profession || program.profession === request.profession)
-      && `${program.university} ${program.profession}`.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
+      `${program.university} ${tr(program.university)} ${program.profession}`.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
     );
     return [...filtered].sort((first, second) => {
       if (sortOrder === 'university') return first.university.localeCompare(second.university);
       if (sortOrder === 'profession') return first.profession.localeCompare(second.profession);
       return (second.estimatedProbability ?? -1) - (first.estimatedProbability ?? -1);
     });
-  }, [filter, request, result, sortOrder]);
+  }, [filter, result, sortOrder]);
 
   const returnToCalculator = () => {
     navigate('/colleges', { state: request ? { admissionCalculatorRequest: request } : null });
@@ -95,6 +96,9 @@ export default function AdmissionResultsPage() {
               <SummaryTile label={tr('Graduation exam')} value={`${request.graduationExamScore} / 300`} />
               <SummaryTile label={tr('Admission exam')} value={`${request.admissionExamScore} / 400`} />
             </div>
+            <p className="mt-3 text-sm text-on-surface-variant">
+              {tr('Total score (S):')} <strong className="text-primary">{request.graduationExamScore + request.admissionExamScore} / 700</strong>
+            </p>
             {(request.university || request.profession) && (
               <p className="mt-4 text-sm text-on-surface-variant">
                 {[
@@ -111,7 +115,12 @@ export default function AdmissionResultsPage() {
                 <h2 id="programme-results-heading" className="font-headline text-xl font-semibold text-primary">
                   {titleForRequest(request)}
                 </h2>
-                <p className="mt-1 text-sm text-on-surface-variant">{tr('Comparisons are based on verified admissions data when connected.')}</p>
+                <p className="mt-1 text-sm text-on-surface-variant">
+                  {tr('Chances use only the {p0} official DIM passing scores: P = 1 / (1 + e^(−k·(S − C))), k = {p1}, C = passing score + b (b = 5 for popular programmes).', {
+                    p0: result?.year ?? '',
+                    p1: result?.sensitivity ?? 0.08,
+                  })}
+                </p>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <label>
@@ -148,34 +157,7 @@ export default function AdmissionResultsPage() {
             ) : programs.length ? (
               <div className="grid gap-3 md:grid-cols-2">
                 {programs.map((program) => (
-                  <article key={`${program.university}-${program.profession}`} className="card p-5">
-                    <p className="text-sm font-semibold text-primary">{program.profession}</p>
-                    <p className="mt-1 flex items-center gap-1.5 text-sm text-on-surface-variant">
-                      <Icon name="account_balance" className="!text-[17px]" />{program.university}
-                    </p>
-                    {typeof program.estimatedProbability === 'number'
-                      && Number.isFinite(program.estimatedProbability)
-                      && program.estimatedProbability >= 0
-                      && program.estimatedProbability <= 100 && (
-                      <p className="mt-4 text-2xl font-bold text-secondary">{program.estimatedProbability}% <span className="text-sm font-medium">{tr('estimated chance')}</span></p>
-                    )}
-                    {program.historicalAdmissionScore
-                      && Number.isInteger(program.historicalAdmissionScore.year)
-                      && program.historicalAdmissionScore.score >= 0 && (
-                      <p className="mt-3 rounded-lg bg-surface-container-low p-3 text-sm text-on-surface-variant">
-                        {tr('Historical admission score ({p0}):', { p0: program.historicalAdmissionScore.year })} <strong className="text-primary">{program.historicalAdmissionScore.score}</strong>
-                      </p>
-                    )}
-                    {!(typeof program.estimatedProbability === 'number'
-                      && Number.isFinite(program.estimatedProbability)
-                      && program.estimatedProbability >= 0
-                      && program.estimatedProbability <= 100)
-                      && !(program.historicalAdmissionScore
-                        && Number.isInteger(program.historicalAdmissionScore.year)
-                        && program.historicalAdmissionScore.score >= 0) && (
-                      <p className="mt-3 text-sm text-on-surface-variant">{tr('No admission score information is available.')}</p>
-                    )}
-                  </article>
+                  <ProgramCard key={program.majorId ?? `${program.university}-${program.profession}`} program={program} />
                 ))}
               </div>
             ) : (
@@ -215,5 +197,67 @@ function SummaryTile({ label, value }: { label: string; value: string }) {
       <p className="text-xs font-medium text-on-surface-variant">{label}</p>
       <p className="mt-1 font-semibold text-primary">{value}</p>
     </div>
+  );
+}
+
+function isPercent(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
+}
+
+function chanceTone(probability: number) {
+  if (probability >= 70) return 'text-on-tertiary-container';
+  if (probability >= 40) return 'text-secondary';
+  return 'text-error';
+}
+
+function PlacesRow({ label, places }: { label: string; places: AdmissionPlaces }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-container-low px-3 py-2 text-sm">
+      <span className="min-w-0">
+        <span className="block font-medium text-primary">{label}</span>
+        <span className="block text-xs text-on-surface-variant">
+          {tr('Passing score {p0} → C = {p1}', { p0: places.passingScore, p1: places.estimatedCutoff })}
+        </span>
+      </span>
+      <strong className={`shrink-0 text-lg ${chanceTone(places.probability)}`}>{places.probability}%</strong>
+    </div>
+  );
+}
+
+function ProgramCard({ program }: { program: AdmissionProgramResult }) {
+  const hasChance = isPercent(program.estimatedProbability);
+  const history = program.historicalAdmissionScore && Number.isInteger(program.historicalAdmissionScore.year)
+    && program.historicalAdmissionScore.score >= 0 ? program.historicalAdmissionScore : undefined;
+  return (
+    <article className="card p-5">
+      <div className="flex items-start gap-2">
+        <p className="flex-1 text-sm font-semibold text-primary">{program.profession}</p>
+        {program.majorId && <span className="shrink-0 rounded-full bg-surface-container-low px-2 py-0.5 text-[10px] font-semibold text-on-surface-variant">{program.majorId}</span>}
+      </div>
+      <p className="mt-1 flex items-center gap-1.5 text-sm text-on-surface-variant">
+        <Icon name="account_balance" className="!text-[17px]" />{tr(program.university)}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+        {program.studyForm && <span className="rounded-full bg-surface-container-low px-2 py-0.5 text-on-surface-variant">{tr(program.studyForm === 'part-time' ? 'Part-time' : 'Full-time')}</span>}
+        {program.popular && <span className="rounded-full bg-secondary-fixed px-2 py-0.5 font-semibold text-secondary">{tr('Popular +{p0}', { p0: program.riskMargin ?? 5 })}</span>}
+      </div>
+      {hasChance && (
+        <p className={`mt-4 text-2xl font-bold ${chanceTone(program.estimatedProbability!)}`}>
+          {program.estimatedProbability}% <span className="text-sm font-medium text-secondary">{tr('estimated chance')}</span>
+        </p>
+      )}
+      {(program.statePlaces || program.paidPlaces) ? (
+        <div className="mt-3 space-y-2">
+          {program.statePlaces && <PlacesRow label={tr('State-funded places')} places={program.statePlaces} />}
+          {program.paidPlaces && <PlacesRow label={tr('Paid places')} places={program.paidPlaces} />}
+        </div>
+      ) : history ? (
+        <p className="mt-3 rounded-lg bg-surface-container-low p-3 text-sm text-on-surface-variant">
+          {tr('Historical admission score ({p0}):', { p0: history.year })} <strong className="text-primary">{history.score}</strong>
+        </p>
+      ) : !hasChance && (
+        <p className="mt-3 text-sm text-on-surface-variant">{tr('No admission score information is available.')}</p>
+      )}
+    </article>
   );
 }

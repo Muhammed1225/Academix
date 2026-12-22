@@ -11,6 +11,8 @@ import { useColleges, useCollegesLoaded } from '../catalogStore';
 import { getLocalizedUniversityBio, universityBySlug } from '../data/universitiesCatalog';
 import type { College, Post } from '../data/types';
 import { useApp } from '../store';
+import { MajorPassingScoreLine, PassingScoreNote } from '../components/MajorPassingScores';
+import { topMajors } from '../data/majorScores';
 
 type HubTab = 'overview' | 'gallery';
 
@@ -49,7 +51,7 @@ function DiscussionsSection({ college }: { college: College }) {
 }
 
 function PopularMajorsSection({ college }: { college: College }) {
-  const majors = college.majors.slice(0, 3);
+  const majors = topMajors(college.majors, 3);
 
   return (
     <section id="majors" className="card scroll-mt-24 p-3">
@@ -61,34 +63,18 @@ function PopularMajorsSection({ college }: { college: College }) {
         </Link>
       </div>
       <div className="space-y-1.5">
-        {majors.map((major) => {
-          const scores = [...(major.dimStyleIllustrativeScores ?? [])].sort((a, b) => a.year - b.year);
-          const latest = scores[scores.length - 1];
-          const previous = scores.length > 1 ? scores[scores.length - 2] : latest;
-          const projected = latest
-            ? Math.max(0, Math.min(700, latest.points + (latest.points - (previous?.points ?? latest.points))))
-            : undefined;
-
-          return (
-            <Link
-              key={major.id}
-              to={`/colleges/${college.id}/majors/${major.id}`}
-              className="block rounded-lg bg-surface-container-low px-2.5 py-1.5 transition hover:bg-surface-container"
-            >
-              <span className="block truncate text-[13px] font-semibold text-primary">{tr(major.name)}</span>
-              <span className="block text-[11px] text-on-surface-variant">{tr(major.category)}</span>
-              {latest && projected !== undefined ? (
-                <div className="mt-1 grid grid-cols-2 gap-1.5 text-[11px]">
-                  <span className="text-on-surface-variant">{tr('{p0} past:', { p0: latest.year })} <strong className="text-primary">{latest.points}</strong></span>
-                  <span className="text-secondary">{tr('{p0} projected:', { p0: latest.year + 1 })} <strong>{projected}</strong></span>
-                </div>
-              ) : <span className="mt-1 block text-[11px] text-on-surface-variant">{tr('Point requirements unavailable')}</span>}
-            </Link>
-          );
-        })}
-        <p className="pt-1 text-[10px] leading-relaxed text-on-surface-variant">
-          {tr('Illustrative DIM-scale estimates out of 700, not official university cutoffs. Projections extend the most recent year-to-year trend.')}
-        </p>
+        {majors.map((major) => (
+          <Link
+            key={major.id}
+            to={`/colleges/${college.id}/majors/${major.id}`}
+            className="block rounded-lg bg-surface-container-low px-2.5 py-1.5 transition hover:bg-surface-container"
+          >
+            <span className="block truncate text-[13px] font-semibold text-primary">{tr(major.name)}</span>
+            <span className="block text-[11px] text-on-surface-variant">{tr(major.category)}</span>
+            <MajorPassingScoreLine major={major} />
+          </Link>
+        ))}
+        <PassingScoreNote />
       </div>
     </section>
   );
