@@ -104,9 +104,14 @@ function MajorDirectory({ college }: { college: College }) {
                   <p className="mt-1 text-xs text-on-surface-variant">{tr(major.school)}</p>
                   {major.admissionScores ? (
                     <>
+                      {/* One card per programme: show only the kinds of places it had last year. */}
                       <div className="mt-3 grid grid-cols-2 gap-2">
-                        <ScoreTile label={tr('State-funded · {p0}', { p0: major.admissionScores.year })} value={major.admissionScores.stateScore} />
-                        <ScoreTile label={tr('Paid · {p0}', { p0: major.admissionScores.year })} value={major.admissionScores.paidScore} />
+                        {major.admissionScores.stateScore != null && (
+                          <ScoreTile label={tr('State-funded · {p0}', { p0: major.admissionScores.year })} value={major.admissionScores.stateScore} />
+                        )}
+                        {major.admissionScores.paidScore != null && (
+                          <ScoreTile label={tr('Paid · {p0}', { p0: major.admissionScores.year })} value={major.admissionScores.paidScore} />
+                        )}
                       </div>
                       {majorPassingScore(major) && (
                         <p className="mt-2 text-[11px] text-on-surface-variant">
